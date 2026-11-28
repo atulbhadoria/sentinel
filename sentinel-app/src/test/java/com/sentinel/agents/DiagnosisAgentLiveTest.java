@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import com.sentinel.support.FakeReadOnlyToolsConfig;
+import com.sentinel.support.PostgresTestConfig;
 
 /**
  * Runs the real model against the seeded incident. Costs a few cents, so it is excluded from
@@ -25,7 +26,7 @@ import com.sentinel.support.FakeReadOnlyToolsConfig;
 @Tag("live")
 @EnabledIfEnvironmentVariable(named = "OPENAI_API_KEY", matches = ".+")
 @SpringBootTest
-@Import(FakeReadOnlyToolsConfig.class)
+@Import({FakeReadOnlyToolsConfig.class, PostgresTestConfig.class})
 class DiagnosisAgentLiveTest {
 
     @Autowired

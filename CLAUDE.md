@@ -14,4 +14,4 @@
 - Update PROGRESS.md after each slice.
 
 ## Build
-- `./mvnw verify` builds and runs the tests. It must pass with no LLM API key and no running services.
+- `./mvnw verify` builds and runs the tests. It must pass with no LLM API key. It needs Docker (Testcontainers starts Postgres); no other running services.

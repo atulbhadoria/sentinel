@@ -1,6 +1,10 @@
 spring:
   application:
     name: sentinel
+  datasource:
+    url: ${SENTINEL_DB_URL:jdbc:postgresql://localhost:5432/sentinel}
+    username: ${SENTINEL_DB_USER:sentinel}
+    password: ${SENTINEL_DB_PASSWORD:sentinel}
   mvc:
     problemdetails:
       enabled: true
@@ -45,6 +49,8 @@ management:
       show-details: always
 
 sentinel:
+  queue:
+    workers: 2
   dev-endpoints:
     enabled: true
   agents:

@@ -22,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import com.sentinel.support.FakeReadOnlyToolsConfig;
+import com.sentinel.support.PostgresTestConfig;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,7 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(FakeReadOnlyToolsConfig.class)
+@Import({FakeReadOnlyToolsConfig.class, PostgresTestConfig.class})
 class SeededAlertDiagnosisTest {
 
     @Autowired
