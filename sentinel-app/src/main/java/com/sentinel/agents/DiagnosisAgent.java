@@ -8,6 +8,7 @@ import com.sentinel.domain.Incident;
 import com.sentinel.domain.ToolCallRecord;
 import com.sentinel.guardrails.InvalidAgentOutputException;
 import com.sentinel.guardrails.StructuredOutputValidator;
+import com.sentinel.tools.readonly.ReadOnlyToolSource;
 import com.sentinel.common.UntrustedContent;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -47,7 +48,7 @@ public class DiagnosisAgent {
 
     private final ChatModel chatModel;
     private final ToolCallingManager toolCallingManager;
-    private final List<ToolCallback> tools;
+    private final ReadOnlyToolSource toolSource;
     private final StructuredOutputValidator validator;
     private final DiagnosisAgentProperties properties;
     private final ObjectMapper mapper;
@@ -56,14 +57,14 @@ public class DiagnosisAgent {
 
     public DiagnosisAgent(ChatModel chatModel,
                           ToolCallingManager toolCallingManager,
-                          ToolCallback[] tools,
+                          ReadOnlyToolSource toolSource,
                           StructuredOutputValidator validator,
                           DiagnosisAgentProperties properties,
                           ObjectMapper mapper,
                           Resource systemPrompt) {
         this.chatModel = chatModel;
         this.toolCallingManager = toolCallingManager;
-        this.tools = List.of(tools);
+        this.toolSource = toolSource;
         this.validator = validator;
         this.properties = properties;
         this.mapper = mapper;
@@ -73,7 +74,9 @@ public class DiagnosisAgent {
 
     public Hypothesis diagnose(Incident incident) {
         ToolCallRecorder recorder = new ToolCallRecorder(properties.maxToolCalls());
-        ToolCallingChatOptions options = options(recorder);
+        List<ToolCallback> tools = toolSource.tools();
+        Set<String> allowed = tools.stream().map(t -> t.getToolDefinition().name()).collect(Collectors.toSet());
+        ToolCallingChatOptions options = options(tools, recorder);
         Prompt prompt = new Prompt(List.<Message>of(
                 new SystemMessage(systemPrompt),
                 new UserMessage(userMessage(incident))), options);
@@ -85,7 +88,7 @@ public class DiagnosisAgent {
                 if (++rounds > properties.maxRounds()) {
                     throw new DiagnosisException("model kept requesting tools after " + properties.maxRounds() + " rounds");
                 }
-                requireAllowedTools(response);
+                requireAllowedTools(response, allowed);
                 ToolExecutionResult result = toolCallingManager.executeToolCalls(prompt, response);
                 prompt = new Prompt(result.conversationHistory(), options);
                 response = chatModel.call(prompt);
@@ -102,8 +105,7 @@ public class DiagnosisAgent {
     }
 
     /** The agent may only call the tools it was given; anything else is a guardrail violation, not a tool error. */
-    private void requireAllowedTools(ChatResponse response) {
-        Set<String> allowed = Set.copyOf(toolNames());
+    private static void requireAllowedTools(ChatResponse response, Set<String> allowed) {
         List<String> refused = response.getResults().stream()
                 .flatMap(g -> g.getOutput().getToolCalls().stream())
                 .map(AssistantMessage.ToolCall::name)
@@ -115,7 +117,7 @@ public class DiagnosisAgent {
         }
     }
 
-    private ToolCallingChatOptions options(ToolCallRecorder recorder) {
+    private ToolCallingChatOptions options(List<ToolCallback> tools, ToolCallRecorder recorder) {
         List<ToolCallback> recording = tools.stream()
                 .<ToolCallback>map(t -> new RecordingToolCallback(t, recorder))
                 .toList();
@@ -211,10 +213,6 @@ public class DiagnosisAgent {
             return name.substring(dot + 1);
         }
         return name;
-    }
-
-    List<String> toolNames() {
-        return tools.stream().map(t -> t.getToolDefinition().name()).toList();
     }
 
     private static String read(Resource resource) {

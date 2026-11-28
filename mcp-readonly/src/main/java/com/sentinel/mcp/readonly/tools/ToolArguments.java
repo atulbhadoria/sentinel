@@ -1,4 +1,4 @@
-package com.sentinel.tools.readonly;
+package com.sentinel.mcp.readonly.tools;
 
 import com.sentinel.common.Identifiers;
 import java.util.regex.Pattern;

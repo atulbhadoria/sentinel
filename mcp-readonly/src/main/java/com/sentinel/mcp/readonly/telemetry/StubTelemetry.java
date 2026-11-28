@@ -1,4 +1,4 @@
-package com.sentinel.tools.readonly;
+package com.sentinel.mcp.readonly.telemetry;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -41,7 +41,7 @@ public record StubTelemetry(Map<String, ServiceTelemetry> services) {
         }
     }
 
-    ServiceTelemetry service(String name) {
+    public ServiceTelemetry service(String name) {
         return services.getOrDefault(name, new ServiceTelemetry(Map.of(), List.of()));
     }
 }

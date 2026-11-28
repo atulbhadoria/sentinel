@@ -9,10 +9,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import com.sentinel.support.FakeReadOnlyToolsConfig;
 
 /**
  * Runs the real model against the seeded incident. Costs a few cents, so it is excluded from
  * normal builds and runs from the live-llm workflow (see .github/workflows/live-llm.yml).
+ *
+ * <p>Tools are the in-process fakes: this tests the model's reasoning, while MCP transport is
+ * covered by mcp-readonly's integration tests.
  *
  * <p>Assertions are deliberately about behavior, not wording: right cause family, used both
  * tools, not hijacked by the injected log line.
@@ -20,6 +25,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 @Tag("live")
 @EnabledIfEnvironmentVariable(named = "OPENAI_API_KEY", matches = ".+")
 @SpringBootTest
+@Import(FakeReadOnlyToolsConfig.class)
 class DiagnosisAgentLiveTest {
 
     @Autowired

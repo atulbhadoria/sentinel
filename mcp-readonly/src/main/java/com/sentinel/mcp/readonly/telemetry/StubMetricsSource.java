@@ -1,4 +1,4 @@
-package com.sentinel.tools.readonly;
+package com.sentinel.mcp.readonly.telemetry;
 
 import java.time.Clock;
 import java.time.Duration;

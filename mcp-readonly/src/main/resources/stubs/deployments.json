@@ -1,0 +1,14 @@
+{
+  "checkout": [
+    {"version": "v2.14.0", "previousVersion": "v2.13.2", "deployedSecondsAgo": 1560, "author": "ci-bot",
+     "changeSummary": "Add order search by customer email (used by the nightly reporting job)"},
+    {"version": "v2.13.2", "previousVersion": "v2.13.1", "deployedSecondsAgo": 259200, "author": "ci-bot",
+     "changeSummary": "Bump HTTP client library; no functional changes"},
+    {"version": "v2.13.1", "previousVersion": "v2.13.0", "deployedSecondsAgo": 864000, "author": "ci-bot",
+     "changeSummary": "Fix rounding of tax in order totals"}
+  ],
+  "payments": [
+    {"version": "v5.2.0", "previousVersion": "v5.1.4", "deployedSecondsAgo": 432000, "author": "ci-bot",
+     "changeSummary": "Retry card authorization on gateway timeouts"}
+  ]
+}

@@ -19,6 +19,18 @@ spring:
       api-key: ${OPENAI_API_KEY:not-configured}
     retry:
       max-attempts: 3
+    mcp:
+      client:
+        type: SYNC
+        # Connect on first use, so the app starts even if the tool server is still starting.
+        initialized: false
+        request-timeout: 20s
+        toolcallback:
+          enabled: false
+        streamable-http:
+          connections:
+            readonly:
+              url: ${SENTINEL_READONLY_MCP_URL:http://localhost:8081}
 
 server:
   port: 8080

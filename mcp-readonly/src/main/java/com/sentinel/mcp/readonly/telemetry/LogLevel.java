@@ -1,4 +1,4 @@
-package com.sentinel.tools.readonly;
+package com.sentinel.mcp.readonly.telemetry;
 
 /** Log severities the logs tool can filter on; a filter returns that level and above. */
 public enum LogLevel {

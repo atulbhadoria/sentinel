@@ -1,4 +1,4 @@
-package com.sentinel.tools.readonly;
+package com.sentinel.mcp.readonly.tools;
 
 import java.lang.reflect.Type;
 import org.springframework.ai.tool.execution.ToolCallResultConverter;

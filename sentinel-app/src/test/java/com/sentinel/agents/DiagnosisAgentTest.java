@@ -17,12 +17,8 @@ import com.sentinel.domain.IncidentStatus;
 import com.sentinel.domain.ToolCallRecord;
 import com.sentinel.guardrails.InvalidAgentOutputException;
 import com.sentinel.guardrails.StructuredOutputValidator;
+import com.sentinel.support.FakeReadOnlyTools;
 import com.sentinel.support.TestJson;
-import com.sentinel.tools.readonly.LogsTool;
-import com.sentinel.tools.readonly.MetricsTool;
-import com.sentinel.tools.readonly.StubLogSource;
-import com.sentinel.tools.readonly.StubMetricsSource;
-import com.sentinel.tools.readonly.StubTelemetry;
 import jakarta.validation.Validation;
 import java.time.Clock;
 import java.time.Instant;
@@ -43,7 +39,6 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.model.tool.ToolCallingManager;
-import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.core.io.ClassPathResource;
 
 /**
@@ -69,13 +64,7 @@ class DiagnosisAgentTest {
     private final ChatModel chatModel = mock(ChatModel.class);
 
     private DiagnosisAgent agent(int maxToolCalls, int maxRounds) {
-        Clock clock = Clock.fixed(Instant.parse("2026-11-28T12:00:00Z"), ZoneOffset.UTC);
-        StubTelemetry telemetry = StubTelemetry.load(new ClassPathResource("stubs/telemetry.json"), mapper);
-        var tools = MethodToolCallbackProvider.builder()
-                .toolObjects(new MetricsTool(new StubMetricsSource(telemetry, clock), mapper),
-                        new LogsTool(new StubLogSource(telemetry, clock), mapper))
-                .build().getToolCallbacks();
-        return new DiagnosisAgent(chatModel, ToolCallingManager.builder().build(), tools,
+        return new DiagnosisAgent(chatModel, ToolCallingManager.builder().build(), FakeReadOnlyTools.source(),
                 new StructuredOutputValidator(Validation.buildDefaultValidatorFactory().getValidator()),
                 new DiagnosisAgentProperties("test-model", 0.0, maxToolCalls, maxRounds),
                 mapper, new ClassPathResource("prompts/diagnosis-agent.v1.md"));
@@ -128,7 +117,7 @@ class DiagnosisAgentTest {
         assertThat(options.getModel()).isEqualTo("test-model");
         assertThat(options.getTemperature()).isZero();
         assertThat(options.getToolCallbacks()).extracting(t -> t.getToolDefinition().name())
-                .containsExactlyInAnyOrder("queryMetrics", "fetchLogs");
+                .containsExactlyInAnyOrder("queryMetrics", "fetchLogs", "recentDeployments", "searchRunbooks");
     }
 
     @Test

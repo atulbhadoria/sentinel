@@ -1,5 +1,8 @@
-package com.sentinel.tools.readonly;
+package com.sentinel.mcp.readonly.tools;
 
+import com.sentinel.mcp.readonly.telemetry.LogLevel;
+import com.sentinel.mcp.readonly.telemetry.LogLine;
+import com.sentinel.mcp.readonly.telemetry.LogSource;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sentinel.common.TimeWindow;

@@ -1,6 +1,5 @@
 /**
- * Read-only investigation tools (metrics, logs, runbook search, deployment history) and their MCP server. Never require approval; never mutate state.
- *
- * <p>Empty in the scaffold; populated by Slice 1 (metrics, logs; stubbed) and Slice 2 (RAG search, deployments, MCP server) (see SPEC.md and PROGRESS.md).
+ * Client side of the read-only tools: the app's allowlist of tool names and the MCP-backed source
+ * agents get their tools from. The tools themselves run in the separate mcp-readonly server.
  */
 package com.sentinel.tools.readonly;

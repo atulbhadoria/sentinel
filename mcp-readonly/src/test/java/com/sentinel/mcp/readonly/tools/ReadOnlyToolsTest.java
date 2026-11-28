@@ -1,11 +1,18 @@
-package com.sentinel.tools.readonly;
+package com.sentinel.mcp.readonly.tools;
 
+import com.sentinel.mcp.readonly.telemetry.LogLevel;
+import com.sentinel.mcp.readonly.telemetry.LogLine;
+import com.sentinel.mcp.readonly.telemetry.MetricSample;
+import com.sentinel.mcp.readonly.telemetry.StubLogSource;
+import com.sentinel.mcp.readonly.telemetry.StubMetricsSource;
+import com.sentinel.mcp.readonly.telemetry.StubTelemetry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sentinel.support.TestJson;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -19,7 +26,7 @@ import org.springframework.core.io.ClassPathResource;
 class ReadOnlyToolsTest {
 
     private static final Instant NOW = Instant.parse("2026-11-28T12:00:00Z");
-    private final ObjectMapper mapper = TestJson.mapper();
+    private final ObjectMapper mapper = JsonMapper.builder().findAndAddModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build();
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private final StubTelemetry telemetry = new StubTelemetry(Map.of("checkout", new StubTelemetry.ServiceTelemetry(
