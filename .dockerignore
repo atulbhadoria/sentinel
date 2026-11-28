@@ -3,3 +3,4 @@
 !mcp-readonly/target/*-exec.jar
 !mcp-actions/target/*-exec.jar
 !sentinel-app/target/sentinel-app-*.jar
+!demo/faulty-service/target/*-exec.jar

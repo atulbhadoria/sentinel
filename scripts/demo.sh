@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# The full demo loop against the running stack (docker compose up):
+#   1. break the checkout service (deploy the bad release)
+#   2. wait for Prometheus to fire a real alert and Alertmanager to deliver it to Sentinel
+#   3. watch triage, diagnosis, planning and critique
+#   4. approve the plan (asks you, or --auto-approve)
+#   5. watch execution and verification until the incident is RESOLVED
+# Needs OPENAI_API_KEY in .env for the agents. Exits non-zero if the loop does not resolve.
+set -euo pipefail
+
+BASE=${BASE:-http://localhost:8080}
+TARGET=${TARGET:-http://localhost:9090}
+AUTO_APPROVE=false
+[ "${1:-}" = "--auto-approve" ] && AUTO_APPROVE=true
+source .env
+AUTH="oncall:$SENTINEL_APPROVER_PASSWORD"
+
+api() { curl -sf -u "$AUTH" "$BASE$1"; }
+field() { python3 -c "import sys,json; d=json.load(sys.stdin); print(eval('d'+sys.argv[1]))" "$1"; }
+timeline() {
+  api "/api/incidents/$1" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+for e in d["timeline"]:
+    print(f"  {e[\"at\"][11:19]}  {e[\"step\"]:<22} {e[\"detail\"][:110]}")'
+}
+wait_status() {  # id, wanted (regex), timeout seconds
+  local deadline=$((SECONDS + $3)) s
+  while [ $SECONDS -lt $deadline ]; do
+    s=$(api "/api/incidents/$1" | field '["status"]')
+    if [[ "$s" =~ $2 ]]; then echo "$s"; return 0; fi
+    sleep 3
+  done
+  echo "timed out in status $s" >&2; return 1
+}
+
+echo "1. Breaking checkout: deploying release v2.14.0 (unindexed email search)"
+curl -sf -X POST "$TARGET/fault/bad-release" >/dev/null
+
+echo "2. Waiting for Prometheus to fire CheckoutHighLatency and Alertmanager to deliver it..."
+id=""
+for _ in $(seq 1 80); do
+  id=$(api "/api/incidents?limit=1" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d[0]["id"] if d and d[0]["alertName"]=="CheckoutHighLatency" and d[0]["status"] not in ("RESOLVED","IGNORED","REJECTED","ESCALATED","FAILED") else "")')
+  [ -n "$id" ] && break
+  sleep 3
+done
+[ -n "$id" ] || { echo "no alert arrived"; exit 1; }
+echo "   incident $id"
+
+echo "3. Investigating (triage, diagnosis, planning, critique)..."
+s=$(wait_status "$id" '^(AWAITING_APPROVAL|ESCALATED|IGNORED)$' 300)
+timeline "$id"
+[ "$s" = AWAITING_APPROVAL ] || { echo "incident ended in $s"; exit 1; }
+
+incident=$(api "/api/incidents/$id")
+echo
+echo "Root cause: $(echo "$incident" | field '["hypothesis"]["rootCause"]')"
+echo "Plan:       $(echo "$incident" | field '["plan"]["summary"]')"
+echo "$incident" | python3 -c '
+import sys, json
+for i, s in enumerate(json.load(sys.stdin)["plan"]["steps"]):
+    print(f"  {i}. {s[\"action\"]} {s[\"parameters\"]}  ({s[\"risk\"]})")'
+echo "Critic:     $(echo "$incident" | field '["critique"]["verdict"]') - $(echo "$incident" | field '["critique"]["summary"]')"
+
+plan_id=$(echo "$incident" | field '["plan"]["id"]')
+if [ "$AUTO_APPROVE" != true ]; then
+  read -r -p "4. Approve this plan? [y/N] " answer
+  [ "$answer" = y ] || { echo "Not approved; nothing will change."; exit 0; }
+fi
+echo "4. Approving plan $plan_id"
+curl -sf -u "$AUTH" -X POST "$BASE/api/incidents/$id/approval" -H 'Content-Type: application/json' \
+  -d "{\"planId\":\"$plan_id\",\"decision\":\"APPROVE\",\"comment\":\"demo\"}" >/dev/null
+
+echo "5. Executing and verifying..."
+s=$(wait_status "$id" '^(RESOLVED|ESCALATED|AWAITING_APPROVAL)$' 480)
+timeline "$id"
+echo "Target state: $(curl -sf "$TARGET/ops/state")"
+[ "$s" = RESOLVED ] || { echo "incident ended in $s"; exit 1; }
+echo "DEMO OK: incident $id resolved"

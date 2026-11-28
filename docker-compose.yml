@@ -1,8 +1,8 @@
-# Sentinel local environment.
+# Sentinel and its demo environment.
 #   cp .env.example .env   # fill in the values
 #   ./mvnw -DskipTests package
 #   docker compose up --build
-# Prometheus, Alertmanager and the toy faulty service join in Slice 3.
+#   ./scripts/demo.sh      # break the checkout service and watch Sentinel handle it
 
 services:
   postgres:
@@ -19,6 +19,39 @@ services:
       timeout: 3s
       retries: 20
 
+  # The toy "checkout" service Sentinel watches. /fault/* breaks it on purpose for the demo.
+  faulty-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        JAR: demo/faulty-service/target/faulty-service-0.1.0-SNAPSHOT-exec.jar
+    environment:
+      FAULTY_ADMIN_TOKEN: ${SENTINEL_TARGET_ADMIN_TOKEN:?set SENTINEL_TARGET_ADMIN_TOKEN in .env}
+    ports:
+      - "9090:9090"
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    volumes:
+      - ./demo/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./demo/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "9091:9090"
+    depends_on:
+      - faulty-service
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    environment:
+      SENTINEL_WEBHOOK_TOKEN: ${SENTINEL_WEBHOOK_TOKEN:?set SENTINEL_WEBHOOK_TOKEN in .env}
+    # Alertmanager does not expand environment variables in its config, so the token goes to a file.
+    entrypoint: ["/bin/sh", "-c", "printf %s \"$$SENTINEL_WEBHOOK_TOKEN\" > /tmp/sentinel-webhook-token && exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager"]
+    volumes:
+      - ./demo/prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "9093:9093"
+
   # Read-only investigation tools over MCP. Never changes any system.
   mcp-readonly:
     build:
@@ -29,6 +62,9 @@ services:
     environment:
       SENTINEL_DB_URL: jdbc:postgresql://postgres:5432/sentinel
       SENTINEL_RUNBOOKS_DIR: /runbooks
+      SENTINEL_TELEMETRY_MODE: live
+      SENTINEL_PROMETHEUS_URL: http://prometheus:9090
+      SENTINEL_CHECKOUT_OPS_URL: http://faulty-service:9090
       OPENAI_API_KEY: ${OPENAI_API_KEY:-not-configured}
     volumes:
       - ./demo/runbooks:/runbooks:ro
@@ -46,9 +82,9 @@ services:
         JAR: mcp-actions/target/mcp-actions-0.1.0-SNAPSHOT-exec.jar
     environment:
       SENTINEL_APPROVAL_SECRET: ${SENTINEL_APPROVAL_SECRET:?set SENTINEL_APPROVAL_SECRET in .env (openssl rand -hex 32)}
-      # The toy target service arrives in Slice 3.
       SENTINEL_TARGET_CHECKOUT_URL: http://faulty-service:9090
       SENTINEL_FEATURE_FLAGS_URL: http://faulty-service:9090
+      SENTINEL_TARGET_ADMIN_TOKEN: ${SENTINEL_TARGET_ADMIN_TOKEN:?set SENTINEL_TARGET_ADMIN_TOKEN in .env}
 
   sentinel:
     build:
@@ -59,6 +95,7 @@ services:
     environment:
       SENTINEL_DB_URL: jdbc:postgresql://postgres:5432/sentinel
       SENTINEL_READONLY_MCP_URL: http://mcp-readonly:8081
+      SENTINEL_ACTIONS_MCP_URL: http://mcp-actions:8082
       OPENAI_API_KEY: ${OPENAI_API_KEY:-not-configured}
       SENTINEL_APPROVAL_SECRET: ${SENTINEL_APPROVAL_SECRET:?set SENTINEL_APPROVAL_SECRET in .env (openssl rand -hex 32)}
       SENTINEL_APPROVER_PASSWORD: ${SENTINEL_APPROVER_PASSWORD:?set SENTINEL_APPROVER_PASSWORD in .env}
@@ -69,6 +106,8 @@ services:
       postgres:
         condition: service_healthy
       mcp-readonly:
+        condition: service_started
+      mcp-actions:
         condition: service_started
 
 volumes:
