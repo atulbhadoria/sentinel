@@ -44,7 +44,9 @@ import org.springframework.test.web.servlet.MockMvc;
  * tokens, verification, stop-at-first-failure, compensation through the approval gate, and the
  * guarantee that nothing executes without a human approval.
  */
-@SpringBootTest(properties = "sentinel.queue.workers=3")
+// verify-timeout is wider than the default test value: tests act on VERIFYING incidents (post a resolved
+// notice, rewind state) and must not race the timeout on a loaded machine.
+@SpringBootTest(properties = {"sentinel.queue.workers=3", "sentinel.executor.verify-timeout=8s"})
 @AutoConfigureMockMvc
 @Import({PostgresTestConfig.class, FakeReadOnlyToolsConfig.class, FakeActionClientConfig.class, ExecutionIT.Model.class})
 class ExecutionIT {
