@@ -1,6 +1,7 @@
 name: Live LLM
 
 # Runs the small suite of tests that call a real model. Not on every push: it costs money.
+# Needs Docker on the runner (the tests start Postgres with Testcontainers).
 # Triggers: nightly, manually, or on a PR labelled "run-live".
 on:
   schedule:
