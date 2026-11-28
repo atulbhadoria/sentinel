@@ -1,0 +1,9 @@
+{
+  "description": "Contract for the read-only MCP server. mcp-readonly must expose exactly these tools; sentinel-app's test fakes must match them too.",
+  "tools": [
+    {"name": "queryMetrics",      "parameters": ["service", "metric", "window"]},
+    {"name": "fetchLogs",         "parameters": ["service", "level", "window"]},
+    {"name": "recentDeployments", "parameters": ["service"]},
+    {"name": "searchRunbooks",    "parameters": ["query"]}
+  ]
+}

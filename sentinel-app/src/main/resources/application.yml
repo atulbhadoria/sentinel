@@ -1,0 +1,98 @@
+spring:
+  application:
+    name: sentinel
+  datasource:
+    url: ${SENTINEL_DB_URL:jdbc:postgresql://localhost:5432/sentinel}
+    username: ${SENTINEL_DB_USER:sentinel}
+    password: ${SENTINEL_DB_PASSWORD:sentinel}
+    hikari:
+      # The app owns the "sentinel" schema; mcp-readonly keeps its vectors in "rag".
+      schema: sentinel
+  flyway:
+    schemas: sentinel
+    default-schema: sentinel
+  mvc:
+    problemdetails:
+      enabled: true
+  ai:
+    # Only chat is used in Slice 1. Embeddings (RAG) arrive in Slice 2.
+    model:
+      chat: openai
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
+    openai:
+      # Placeholder keeps the app bootable without a key; calls then fail with 503 llm-unavailable.
+      api-key: ${OPENAI_API_KEY:not-configured}
+    retry:
+      max-attempts: 3
+    mcp:
+      client:
+        type: SYNC
+        # Connect on first use, so the app starts even if the tool server is still starting.
+        initialized: false
+        request-timeout: 20s
+        toolcallback:
+          enabled: false
+        streamable-http:
+          connections:
+            readonly:
+              url: ${SENTINEL_READONLY_MCP_URL:http://localhost:8081}
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+sentinel:
+  approval:
+    # Required, no default: shared with mcp-actions, at least 32 bytes.
+    secret: ${SENTINEL_APPROVAL_SECRET:}
+    token-ttl: 1h
+  security:
+    # HTTP Basic users for the incident API. Approvers can decide on plans; viewers can only read.
+    # A user with an empty password is skipped, so with nothing configured no one can approve.
+    users:
+      - username: ${SENTINEL_APPROVER_USER:oncall}
+        password: ${SENTINEL_APPROVER_PASSWORD:}
+        roles: [APPROVER]
+  queue:
+    workers: 2
+  orchestrator:
+    enabled: true
+    max-attempts: 3
+    retry-delay: 10s
+    max-revisions: 1
+  agents:
+    # Per-agent models. gpt-4.1-nano was retired (live run, 2026-11-28); a verified cheaper triage
+    # model is chosen with cost routing in Slice 3.
+    triage:
+      model: ${SENTINEL_TRIAGE_MODEL:gpt-4.1-mini}
+      temperature: 0.0
+      max-tool-calls: 0
+      max-rounds: 0
+    diagnosis:
+      model: ${SENTINEL_DIAGNOSIS_MODEL:gpt-4.1-mini}
+      temperature: 0.0
+      max-tool-calls: 10
+      max-rounds: 6
+    planner:
+      model: ${SENTINEL_PLANNER_MODEL:gpt-4.1-mini}
+      temperature: 0.0
+      max-tool-calls: 3
+      max-rounds: 3
+    critic:
+      model: ${SENTINEL_CRITIC_MODEL:gpt-4.1-mini}
+      temperature: 0.0
+      max-tool-calls: 0
+      max-rounds: 0

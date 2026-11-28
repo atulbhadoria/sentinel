@@ -1,0 +1,74 @@
+# Sentinel local environment.
+#   cp .env.example .env   # fill in the values
+#   ./mvnw -DskipTests package
+#   docker compose up --build
+# Prometheus, Alertmanager and the toy faulty service join in Slice 3.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: sentinel
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: sentinel
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinel -d sentinel"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Read-only investigation tools over MCP. Never changes any system.
+  mcp-readonly:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        JAR: mcp-readonly/target/mcp-readonly-0.1.0-SNAPSHOT-exec.jar
+    environment:
+      SENTINEL_DB_URL: jdbc:postgresql://postgres:5432/sentinel
+      SENTINEL_RUNBOOKS_DIR: /runbooks
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-not-configured}
+    volumes:
+      - ./demo/runbooks:/runbooks:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # State-changing actions over MCP; refuses anything without a signed human approval.
+  # Not published to the host: only services on this network can reach it.
+  mcp-actions:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        JAR: mcp-actions/target/mcp-actions-0.1.0-SNAPSHOT-exec.jar
+    environment:
+      SENTINEL_APPROVAL_SECRET: ${SENTINEL_APPROVAL_SECRET:?set SENTINEL_APPROVAL_SECRET in .env (openssl rand -hex 32)}
+      # The toy target service arrives in Slice 3.
+      SENTINEL_TARGET_CHECKOUT_URL: http://faulty-service:9090
+      SENTINEL_FEATURE_FLAGS_URL: http://faulty-service:9090
+
+  sentinel:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        JAR: sentinel-app/target/sentinel-app-0.1.0-SNAPSHOT.jar
+    environment:
+      SENTINEL_DB_URL: jdbc:postgresql://postgres:5432/sentinel
+      SENTINEL_READONLY_MCP_URL: http://mcp-readonly:8081
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-not-configured}
+      SENTINEL_APPROVAL_SECRET: ${SENTINEL_APPROVAL_SECRET:?set SENTINEL_APPROVAL_SECRET in .env (openssl rand -hex 32)}
+      SENTINEL_APPROVER_PASSWORD: ${SENTINEL_APPROVER_PASSWORD:?set SENTINEL_APPROVER_PASSWORD in .env}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mcp-readonly:
+        condition: service_started
+
+volumes:
+  pgdata:

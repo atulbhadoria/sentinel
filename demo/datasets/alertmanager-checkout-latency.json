@@ -1,0 +1,27 @@
+{
+  "version": "4",
+  "groupKey": "{}:{alertname=\"CheckoutHighLatency\"}",
+  "status": "firing",
+  "receiver": "sentinel",
+  "groupLabels": {"alertname": "CheckoutHighLatency"},
+  "commonLabels": {"alertname": "CheckoutHighLatency", "service": "checkout", "severity": "critical"},
+  "commonAnnotations": {"summary": "checkout p99 latency above 2s for 5 minutes"},
+  "externalURL": "http://alertmanager:9093",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "CheckoutHighLatency",
+        "service": "checkout",
+        "metric": "http_request_duration_p99_seconds",
+        "severity": "critical",
+        "team": "payments-platform"
+      },
+      "annotations": {"summary": "checkout p99 latency above 2s for 5 minutes"},
+      "startsAt": "2026-11-28T11:40:00Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus:9090/graph",
+      "fingerprint": "c0ffee0000000001"
+    }
+  ]
+}

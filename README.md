@@ -2,7 +2,7 @@
 
 An autonomous on-call incident-response copilot. Given a production alert, Sentinel investigates the root cause with read-only tools, proposes a structured remediation plan, and executes it only after a human approves.
 
-> **Status:** Slice 1 (the spine): one DiagnosisAgent investigates a seeded alert with read-only tools and returns a structured hypothesis. See [PROGRESS.md](PROGRESS.md) for what is built and [SPEC.md](SPEC.md) for the full scope.
+> **Status:** Slice 2: an alert flows through four agents (triage, diagnosis, planning, critique) to a structured remediation plan waiting for human approval. Execution arrives in Slice 3. See [PROGRESS.md](PROGRESS.md) for what is built and [SPEC.md](SPEC.md) for the full scope.
 
 ## Problem
 _To be written in Slice 3._
@@ -13,33 +13,74 @@ _Recording placeholder (Slice 3)._
 ## Architecture
 _Diagram placeholder. ARCHITECTURE.md lands in Slice 3._
 
-## Quick start
-Requires Java 21. Docker is needed from Slice 2 onward.
+```
+ Alertmanager ──POST /webhooks/alert──▶ sentinel-app ──MCP (read-only)──▶ mcp-readonly ──▶ metrics, logs,
+                                          │  intake, dedup, queue                         deployments, runbooks (pgvector)
+                                          │  orchestrator: triage → diagnose → plan → critique
+                                          │  approval gate (human, HTTP Basic) ── signs approval tokens
+                                          ▼
+                                       Postgres (incidents, audit log)        mcp-actions ◀── executor (Slice 3)
+                                                                              acts only with a signed approval
+```
 
-Build and run the tests. This needs no API key; the LLM is mocked:
+Three processes, so the line between investigating and acting is a network boundary: agents only
+ever get read-only tools, and the action server refuses any call without a human-approved token.
+
+## Quick start
+Requires Java 21 and Docker.
+
+Build and run all tests. This needs no API key: the LLM is mocked or scripted, and Testcontainers
+starts Postgres:
 
 ```bash
 ./mvnw verify
 ```
 
-Run the app and diagnose the seeded alert (needs an OpenAI API key):
+Run the whole stack:
 
 ```bash
-OPENAI_API_KEY=sk-... ./mvnw spring-boot:run
+cp .env.example .env
+```
+
+Fill in `.env` (`OPENAI_API_KEY`, `SENTINEL_APPROVAL_SECRET` from `openssl rand -hex 32`, and
+`SENTINEL_APPROVER_PASSWORD`), then:
+
+```bash
+./mvnw -DskipTests package
 ```
 
 ```bash
-curl -s -X POST localhost:8080/api/dev/diagnose \
-  -H 'Content-Type: application/json' \
-  -d @demo/datasets/seed-alert-checkout-latency.json
+docker compose up --build
 ```
 
-The response holds the incident id, a `hypothesis` (root cause, confidence, evidence, and the tool calls Sentinel recorded) and the incident timeline. Without a key the endpoint returns `503` with type `urn:sentinel:problem:llm-unavailable`.
-
-Run the live-model test locally:
+Send an alert, then look at the incident (use the incident id from the response):
 
 ```bash
-OPENAI_API_KEY=sk-... ./mvnw test -Dtest.groups=live -Dtest.excludedGroups=none
+curl -s -X POST localhost:8080/webhooks/alert -H 'Content-Type: application/json' \
+  -d @demo/datasets/alertmanager-checkout-latency.json
+```
+
+```bash
+curl -s -u oncall:$SENTINEL_APPROVER_PASSWORD localhost:8080/api/incidents/<incident-id>
+```
+
+When its status is `AWAITING_APPROVAL`, approve (or reject) the plan by its id:
+
+```bash
+curl -s -u oncall:$SENTINEL_APPROVER_PASSWORD -X POST localhost:8080/api/incidents/<incident-id>/approval \
+  -H 'Content-Type: application/json' -d '{"planId":"<plan-id>","decision":"APPROVE","comment":"looks right"}'
+```
+
+Check the running stack end to end:
+
+```bash
+./scripts/smoke-test.sh
+```
+
+Run the live-model tests (a few cents):
+
+```bash
+OPENAI_API_KEY=sk-... ./mvnw test -Dtest.groups=live -Dtest.excludedGroups=none -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
 ## Eval results
