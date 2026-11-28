@@ -101,7 +101,7 @@ public class IncidentRepository {
      */
     public boolean advance(UUID id, IncidentStatus from, IncidentStatus to, Checkpoint checkpoint, Object value) {
         String set = checkpoint == null ? "" : ", " + checkpoint.column + " = :value::jsonb";
-        var spec = jdbc.sql("update incidents set status = :to, updated_at = :now, last_error = null" + set
+        var spec = jdbc.sql("update incidents set status = :to, updated_at = :now, last_error = null, attempts = 0" + set
                         + " where id = :id and status = :from")
                 .param("to", to.name()).param("from", from.name()).param("id", id)
                 .param("now", Timestamp.from(clock.instant()));

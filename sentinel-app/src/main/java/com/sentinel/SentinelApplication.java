@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * See SPEC.md for scope and CLAUDE.md for the hard rules.
  */
 @SpringBootApplication
+@org.springframework.boot.context.properties.ConfigurationPropertiesScan
 public class SentinelApplication {
 
     public static void main(String[] args) {
