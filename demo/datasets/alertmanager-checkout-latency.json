@@ -15,6 +15,7 @@
         "service": "checkout",
         "metric": "http_request_duration_p99_seconds",
         "severity": "critical",
+        "threshold": "2",
         "team": "payments-platform"
       },
       "annotations": {"summary": "checkout p99 latency above 2s for 5 minutes"},

@@ -13,3 +13,9 @@ sentinel:
         roles: [VIEWER]
   orchestrator:
     retry-delay: 50ms
+  executor:
+    verify-delay: 0s
+    verify-interval: 100ms
+    verify-timeout: 2s
+    # High enough that tests never trip it by accident; CircuitBreakerTest covers the breaker.
+    breaker-threshold: 1000

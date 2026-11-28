@@ -9,6 +9,7 @@ import com.sentinel.domain.Incident;
 import com.sentinel.domain.IncidentStatus;
 import com.sentinel.domain.Plan;
 import com.sentinel.domain.TimelineEvent;
+import com.sentinel.intake.IncidentQueue;
 import com.sentinel.observability.AuditLog;
 import com.sentinel.orchestrator.Checkpoint;
 import com.sentinel.orchestrator.IncidentRepository;
@@ -20,6 +21,8 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * The human approval gate. A decision applies to one specific plan of an incident that is waiting
@@ -38,9 +41,11 @@ public class ApprovalService {
     private final ApprovalProperties properties;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final IncidentQueue queue;
 
     public ApprovalService(IncidentRepository incidents, JdbcClient jdbc, AuditLog audit, ApprovalProperties properties,
-                           ObjectMapper mapper, Clock clock) {
+                           ObjectMapper mapper, Clock clock, IncidentQueue queue) {
+        this.queue = queue;
         this.incidents = incidents;
         this.jdbc = jdbc;
         this.audit = audit;
@@ -94,6 +99,15 @@ public class ApprovalService {
         String what = decision == Decision.APPROVE ? "plan.approved" : "plan.rejected";
         String why = (comment == null || comment.isBlank() ? "" : comment + " ") + "(plan " + planId + ")";
         incidents.appendTimeline(incidentId, new TimelineEvent(now, what, approver + ": " + why));
+        if (decision == Decision.APPROVE) {
+            // Hand to the executor once the approval is committed.
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    queue.enqueue(incidentId);
+                }
+            });
+        }
         audit.record(new AuditEntry(UUID.randomUUID(), incidentId, "human:" + approver, what, now, why,
                 IncidentStatus.AWAITING_APPROVAL.name(), next.name()));
         return next;

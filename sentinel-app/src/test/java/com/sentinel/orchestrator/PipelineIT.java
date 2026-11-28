@@ -11,6 +11,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sentinel.common.ApprovalTokens;
 import com.sentinel.domain.IncidentStatus;
+import com.sentinel.support.FakeActionClient;
+import com.sentinel.support.FakeActionClientConfig;
 import com.sentinel.support.FakeReadOnlyToolsConfig;
 import com.sentinel.support.PostgresTestConfig;
 import com.sentinel.support.ScriptedChatModel;
@@ -40,7 +42,7 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({PostgresTestConfig.class, FakeReadOnlyToolsConfig.class, PipelineIT.Model.class})
+@Import({PostgresTestConfig.class, FakeReadOnlyToolsConfig.class, FakeActionClientConfig.class, PipelineIT.Model.class})
 class PipelineIT {
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -69,6 +71,9 @@ class PipelineIT {
 
     @Autowired
     IncidentWorkflow workflow;
+
+    @Autowired
+    FakeActionClient actions;
 
     @Test
     void alertFlowsThroughAllFourAgentsToAPlanAtTheApprovalGate() throws Exception {
@@ -113,12 +118,13 @@ class PipelineIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"));
 
-        // Each step now carries a token the action server will accept for exactly that action.
+        // Each step carries a token the action server will accept for exactly that action.
         ApprovalTokens tokens = new ApprovalTokens("test-approval-secret-test-approval-secret");
         List<Map<String, Object>> actions = jdbc.sql("select * from approved_actions where incident_id = :id order by step")
                 .param("id", id).query().listOfRows();
         assertThat(actions).hasSize(2);
-        ApprovalTokens.Claims claims = tokens.verify((String) actions.get(0).get("approval_token"), Instant.now());
+        FakeActionClient.Call rollback = awaitExecution(id, "rollbackDeployment");
+        ApprovalTokens.Claims claims = tokens.verify(rollback.approvalToken(), Instant.now());
         assertThat(claims.action()).isEqualTo("rollbackDeployment");
         assertThat(claims.approver()).isEqualTo("alice");
         assertThat(claims.paramsDigest()).isEqualTo(ApprovalTokens.paramsDigest(Map.of("service", "checkout", "version", "v2.13.2")));
@@ -208,6 +214,20 @@ class PipelineIT {
         assertThat(incidents.find(resumed).orElseThrow().status()).isEqualTo(IncidentStatus.AWAITING_APPROVAL);
         assertThat(model.calls("triage")).isEqualTo(triages);
         assertThat(model.calls("diagnosis")).isEqualTo(diagnoses);
+    }
+
+    private FakeActionClient.Call awaitExecution(UUID incidentId, String tool) throws InterruptedException {
+        ApprovalTokens tokens = new ApprovalTokens("test-approval-secret-test-approval-secret");
+        Instant deadline = Instant.now().plus(Duration.ofSeconds(10));
+        while (Instant.now().isBefore(deadline)) {
+            for (FakeActionClient.Call c : actions.executions()) {
+                if (c.tool().equals(tool) && tokens.verify(c.approvalToken(), Instant.now()).incidentId().equals(incidentId.toString())) {
+                    return c;
+                }
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError(tool + " was not executed for " + incidentId);
     }
 
     private UUID fire(String alertName) throws Exception {

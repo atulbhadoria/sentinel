@@ -15,6 +15,8 @@ import com.sentinel.domain.Plan;
 import com.sentinel.domain.TimelineEvent;
 import com.sentinel.domain.Triage;
 import com.sentinel.domain.Verdict;
+import com.sentinel.executor.ExecutorProperties;
+import com.sentinel.executor.PlanExecutor;
 import com.sentinel.intake.IncidentQueue;
 import com.sentinel.memory.IncidentContext;
 import com.sentinel.memory.IncidentHistory;
@@ -43,6 +45,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * DIAGNOSING --diagnose--> PLANNING
  * PLANNING   --plan-->     REVIEWING | ESCALATED (no safe plan)
  * REVIEWING  --critic-->   AWAITING_APPROVAL | PLANNING (revise, bounded) | ESCALATED (rejected)
+ *   (a human approves or rejects)
+ * APPROVED / EXECUTING --execute--> VERIFYING | AWAITING_APPROVAL (compensation) | ESCALATED
+ * VERIFYING  --verify-->   RESOLVED | AWAITING_APPROVAL (compensation) | ESCALATED
  * </pre>
  *
  * Each agent runs outside any transaction; its output is then saved together with the status
@@ -61,6 +66,8 @@ public class IncidentWorkflow {
     private final DiagnosisAgent diagnosisAgent;
     private final RemediationPlannerAgent plannerAgent;
     private final CriticAgent criticAgent;
+    private final PlanExecutor executor;
+    private final ExecutorProperties executorProperties;
     private final AuditLog audit;
     private final TransactionTemplate tx;
     private final IncidentQueue queue;
@@ -76,7 +83,7 @@ public class IncidentWorkflow {
 
     public IncidentWorkflow(IncidentRepository incidents, IncidentHistory history, TriageAgent triageAgent,
                             DiagnosisAgent diagnosisAgent, RemediationPlannerAgent plannerAgent, CriticAgent criticAgent,
-                            AuditLog audit, TransactionTemplate tx, IncidentQueue queue,
+                            PlanExecutor executor, ExecutorProperties executorProperties, AuditLog audit, TransactionTemplate tx, IncidentQueue queue,
                             OrchestratorProperties properties, ObjectMapper mapper, Clock clock) {
         this.incidents = incidents;
         this.history = history;
@@ -84,6 +91,8 @@ public class IncidentWorkflow {
         this.diagnosisAgent = diagnosisAgent;
         this.plannerAgent = plannerAgent;
         this.criticAgent = criticAgent;
+        this.executor = executor;
+        this.executorProperties = executorProperties;
         this.audit = audit;
         this.tx = tx;
         this.queue = queue;
@@ -117,12 +126,24 @@ public class IncidentWorkflow {
                 case DIAGNOSING -> diagnose(incident);
                 case PLANNING -> plan(incident);
                 case REVIEWING -> review(incident);
+                case APPROVED, EXECUTING -> afterExecutor(incident, executor.execute(incident));
+                case VERIFYING -> afterExecutor(incident, executor.verify(incident));
                 default -> false;
             };
         } catch (RuntimeException e) {
             fail(incident, e);
             return false;
         }
+    }
+
+    /** WAIT means check again later (verification in progress); the worker is not held meanwhile. */
+    private boolean afterExecutor(Incident incident, PlanExecutor.Outcome outcome) {
+        if (outcome == PlanExecutor.Outcome.WAIT) {
+            retries.schedule(() -> queue.enqueue(incident.id()), executorProperties.verifyInterval().toMillis(),
+                    TimeUnit.MILLISECONDS);
+            return false;
+        }
+        return true;
     }
 
     private boolean triage(Incident incident) {

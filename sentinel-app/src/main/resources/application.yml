@@ -41,6 +41,9 @@ spring:
           connections:
             readonly:
               url: ${SENTINEL_READONLY_MCP_URL:http://localhost:8081}
+            # Used only by the executor, never offered to agents.
+            actions:
+              url: ${SENTINEL_ACTIONS_MCP_URL:http://localhost:8082}
 
 server:
   port: 8080
@@ -69,6 +72,16 @@ sentinel:
       - username: ${SENTINEL_APPROVER_USER:oncall}
         password: ${SENTINEL_APPROVER_PASSWORD:}
         roles: [APPROVER]
+  executor:
+    # live: act after approval. dry-run: describe every step, change nothing, hand back to a human.
+    mode: ${SENTINEL_EXECUTOR_MODE:live}
+    # Upper bound on instances an incident's plan may touch in total, on top of per-action limits.
+    max-blast-radius: 4
+    verify-delay: 30s
+    verify-interval: 15s
+    verify-timeout: 5m
+    breaker-threshold: 3
+    breaker-cooldown: 5m
   queue:
     workers: 2
   orchestrator:
