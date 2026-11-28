@@ -2,7 +2,7 @@
 
 An autonomous on-call incident-response copilot. Given a production alert, Sentinel investigates the root cause with read-only tools, proposes a structured remediation plan, and executes it only after a human approves.
 
-> **Status:** scaffold only. See [PROGRESS.md](PROGRESS.md) for what is built and [SPEC.md](SPEC.md) for the full scope.
+> **Status:** Slice 1 (the spine): one DiagnosisAgent investigates a seeded alert with read-only tools and returns a structured hypothesis. See [PROGRESS.md](PROGRESS.md) for what is built and [SPEC.md](SPEC.md) for the full scope.
 
 ## Problem
 _To be written in Slice 3._
@@ -16,10 +16,30 @@ _Diagram placeholder. ARCHITECTURE.md lands in Slice 3._
 ## Quick start
 Requires Java 21. Docker is needed from Slice 2 onward.
 
+Build and run the tests. This needs no API key; the LLM is mocked:
+
 ```bash
 ./mvnw verify
-./mvnw spring-boot:run
-curl localhost:8080/actuator/health
+```
+
+Run the app and diagnose the seeded alert (needs an OpenAI API key):
+
+```bash
+OPENAI_API_KEY=sk-... ./mvnw spring-boot:run
+```
+
+```bash
+curl -s -X POST localhost:8080/api/dev/diagnose \
+  -H 'Content-Type: application/json' \
+  -d @demo/datasets/seed-alert-checkout-latency.json
+```
+
+The response holds the incident id, a `hypothesis` (root cause, confidence, evidence, and the tool calls Sentinel recorded) and the incident timeline. Without a key the endpoint returns `503` with type `urn:sentinel:problem:llm-unavailable`.
+
+Run the live-model test locally:
+
+```bash
+OPENAI_API_KEY=sk-... ./mvnw test -Dtest.groups=live -Dtest.excludedGroups=none
 ```
 
 ## Eval results

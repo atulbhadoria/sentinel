@@ -2,18 +2,33 @@
 
 | Slice | Scope | Status |
 |---|---|---|
-| 0 | Scaffold: building skeleton, SPEC, CLAUDE, PROGRESS, README stub, empty packages, CI | In review |
-| 1 | Spine: DiagnosisAgent + stubbed metrics/logs tools -> structured Hypothesis | Not started |
-| 2 | Intelligence: RAG, memory, four-agent pipeline, orchestrator, MCP servers, approval gate | Not started |
+| 0 | Scaffold: building skeleton, SPEC, CLAUDE, PROGRESS, README stub, empty packages, CI | Done ([#1](https://github.com/atulbhadoria/sentinel/pull/1)) |
+| 1 | Spine: DiagnosisAgent + stubbed metrics/logs tools -> structured Hypothesis | In review |
+| 2 | Intelligence: intake, RAG, memory, four-agent pipeline, orchestrator, MCP servers, approval gate | Not started |
 | 3 | Hardening: executor, eval harness, tracing, cost routing, demo loop, adversarial tests | Not started |
 
-## Slice 0: scaffold
-- Maven Spring Boot skeleton (Java 21, Spring Boot 3.5.16, Spring AI BOM 1.1.8 managed but no starter on the classpath yet).
-- Package structure from SPEC.md, as empty packages with `package-info.java` describing each one.
-- One context-load test; GitHub Actions runs `./mvnw verify` on every push and PR.
+## Decisions
+- Spring Boot 3.5 + Spring AI 1.1 (mature pairing). A move to Boot 4 / Spring AI 2.0 is a future migration.
+- Default LLM provider: OpenAI (`OPENAI_API_KEY`). Swappable by starter + config.
+- Alert intake (webhook, adapters, dedup, queue) lands in Slice 2; Slice 1 has a synchronous dev endpoint.
 
-### Needs an LLM key
-- Nothing yet.
+## Slice 1: the spine
+Acceptance: app runs, a seeded alert produces a hypothesis, mocked-LLM unit tests pass.
 
-### Open decisions
-- See the scaffold PR description: Spring Boot/Spring AI line, default LLM provider, where alert intake lands.
+Built:
+- Domain records: `Incident`, `CanonicalAlert`, `Severity`, `IncidentStatus`, `Hypothesis`, `Evidence`, `ToolCallRecord`, `AuditEntry`.
+- Read-only tools `queryMetrics` and `fetchLogs` over stub telemetry (`src/main/resources/stubs/telemetry.json`), seeded with a checkout latency incident caused by DB connection-pool exhaustion, plus one prompt-injection log line.
+- `DiagnosisAgent`: versioned system prompt (`prompts/diagnosis-agent.v1.md`), Sentinel-owned tool loop with hard caps on rounds and tool calls, explicit tool allowlist, JSON-schema structured output, validation, and a rule that evidence must cite tools that actually ran.
+- Guardrails: untrusted-data wrapping for alerts and tool output (cannot be closed early), output validation, tool-argument validation, bounded windows and output sizes.
+- `DiagnosisRunner` and `POST /api/dev/diagnose`: every step audited (JSON lines on the `sentinel.audit` logger); failures return problem responses with the incident id.
+- Tests: 59 deterministic tests with the LLM mocked, including a wired end-to-end test of the seeded alert. One live test (`@Tag("live")`) runs from `.github/workflows/live-llm.yml`.
+
+### Needs the LLM key
+- `DiagnosisAgentLiveTest`: runs the real model on the seeded incident. Runs nightly, on demand, or on PRs labelled `run-live`, using the `OPENAI_API_KEY` secret.
+- Calling `POST /api/dev/diagnose` for a real diagnosis. Without a key the endpoint returns 503 `llm-unavailable`.
+
+### Known limitations (by design for this slice)
+- Telemetry is stubbed; the Prometheus-backed source arrives with the demo loop in Slice 3.
+- The audit log is a log stream, not yet a table; persistence arrives with Postgres in Slice 2.
+- No retry or repair of malformed model output: it is rejected. Revisit if the eval shows it matters.
+- Default model is `gpt-4.1-mini` at temperature 0 (override with `SENTINEL_DIAGNOSIS_MODEL`); the cheap/strong router is Slice 3.
