@@ -95,11 +95,11 @@ class IncidentRepositoryIT {
     void advanceIsCompareAndSetAndSavesTheCheckpoint() {
         UUID id = repo.openOrAttach(incident("fp-" + UUID.randomUUID())).incident().id();
 
-        assertThat(repo.advance(id, IncidentStatus.RECEIVED, IncidentStatus.TRIAGING, Checkpoint.TRIAGE, Map.of("severity", "SEV1"))).isTrue();
-        assertThat(repo.advance(id, IncidentStatus.RECEIVED, IncidentStatus.DIAGNOSING, null, null))
+        assertThat(repo.advance(id, IncidentStatus.RECEIVED, IncidentStatus.DIAGNOSING, Checkpoint.TRIAGE, Map.of("severity", "SEV1"))).isTrue();
+        assertThat(repo.advance(id, IncidentStatus.RECEIVED, IncidentStatus.PLANNING, null, null))
                 .as("second advance from a stale status must fail").isFalse();
 
-        assertThat(repo.find(id).orElseThrow().status()).isEqualTo(IncidentStatus.TRIAGING);
+        assertThat(repo.find(id).orElseThrow().status()).isEqualTo(IncidentStatus.DIAGNOSING);
         assertThat(repo.checkpoint(id, Checkpoint.TRIAGE, Map.class)).contains(Map.of("severity", "SEV1"));
         assertThat(repo.checkpoint(id, Checkpoint.PLAN, Map.class)).isEmpty();
     }

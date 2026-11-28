@@ -49,13 +49,43 @@ management:
       show-details: always
 
 sentinel:
+  approval:
+    # Required, no default: shared with mcp-actions, at least 32 bytes.
+    secret: ${SENTINEL_APPROVAL_SECRET:}
+    token-ttl: 1h
+  security:
+    # HTTP Basic users for the incident API. Approvers can decide on plans; viewers can only read.
+    # A user with an empty password is skipped, so with nothing configured no one can approve.
+    users:
+      - username: ${SENTINEL_APPROVER_USER:oncall}
+        password: ${SENTINEL_APPROVER_PASSWORD:}
+        roles: [APPROVER]
   queue:
     workers: 2
-  dev-endpoints:
+  orchestrator:
     enabled: true
+    max-attempts: 3
+    retry-delay: 10s
+    max-revisions: 1
   agents:
+    # Cheap, fast model for classification; stronger model for investigation and planning.
+    triage:
+      model: ${SENTINEL_TRIAGE_MODEL:gpt-4.1-nano}
+      temperature: 0.0
+      max-tool-calls: 0
+      max-rounds: 0
     diagnosis:
       model: ${SENTINEL_DIAGNOSIS_MODEL:gpt-4.1-mini}
       temperature: 0.0
-      max-tool-calls: 8
+      max-tool-calls: 10
       max-rounds: 6
+    planner:
+      model: ${SENTINEL_PLANNER_MODEL:gpt-4.1-mini}
+      temperature: 0.0
+      max-tool-calls: 3
+      max-rounds: 3
+    critic:
+      model: ${SENTINEL_CRITIC_MODEL:gpt-4.1-mini}
+      temperature: 0.0
+      max-tool-calls: 0
+      max-rounds: 0

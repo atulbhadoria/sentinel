@@ -64,10 +64,9 @@ class DiagnosisAgentTest {
     private final ChatModel chatModel = mock(ChatModel.class);
 
     private DiagnosisAgent agent(int maxToolCalls, int maxRounds) {
-        return new DiagnosisAgent(chatModel, ToolCallingManager.builder().build(), FakeReadOnlyTools.source(),
+        return new DiagnosisAgent(new AgentLoop(chatModel, ToolCallingManager.builder().build()), FakeReadOnlyTools.source(),
                 new StructuredOutputValidator(Validation.buildDefaultValidatorFactory().getValidator()),
-                new DiagnosisAgentProperties("test-model", 0.0, maxToolCalls, maxRounds),
-                mapper, new ClassPathResource("prompts/diagnosis-agent.v1.md"));
+                new AgentSettings("test-model", 0.0, maxToolCalls, maxRounds), mapper);
     }
 
     private DiagnosisAgent agent() {
@@ -105,7 +104,7 @@ class DiagnosisAgentTest {
         List<Message> messages = first.getInstructions();
         assertThat(messages.get(0)).isInstanceOf(SystemMessage.class);
         assertThat(messages.get(0).getText())
-                .isEqualTo(new ClassPathResource("prompts/diagnosis-agent.v1.md").getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+                .isEqualTo(new ClassPathResource("prompts/" + DiagnosisAgent.PROMPT).getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
         assertThat(messages.get(1)).isInstanceOf(UserMessage.class);
         assertThat(messages.get(1).getText())
                 .contains("<untrusted_data source=\"alert\">")
@@ -251,7 +250,7 @@ class DiagnosisAgentTest {
         when(chatModel.call(any(Prompt.class))).thenReturn(toolCall("c", "queryMetrics", METRICS_ARGS));
 
         assertThatThrownBy(() -> agent(50, 3).diagnose(incident()))
-                .isInstanceOf(DiagnosisException.class)
+                .isInstanceOf(AgentException.class)
                 .hasMessageContaining("3 rounds");
         verify(chatModel, times(4)).call(any(Prompt.class));
     }
@@ -265,7 +264,7 @@ class DiagnosisAgentTest {
                         new AssistantMessage.ToolCall("c", "function", "queryMetrics", METRICS_ARGS))).build()))));
 
         assertThatThrownBy(() -> agent(2, 6).diagnose(incident()))
-                .isInstanceOf(DiagnosisException.class)
+                .isInstanceOf(AgentException.class)
                 .hasMessageContaining("budget of 2");
     }
 
@@ -274,7 +273,7 @@ class DiagnosisAgentTest {
         when(chatModel.call(any(Prompt.class))).thenReturn(answer(""));
 
         assertThatThrownBy(() -> agent().diagnose(incident()))
-                .isInstanceOf(DiagnosisException.class)
+                .isInstanceOf(AgentException.class)
                 .hasMessageContaining("empty answer");
     }
 

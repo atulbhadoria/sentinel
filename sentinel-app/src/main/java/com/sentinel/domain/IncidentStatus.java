@@ -3,12 +3,13 @@ package com.sentinel.domain;
 import java.util.EnumSet;
 import java.util.Set;
 
-/** Lifecycle of an incident through the pipeline. */
+/**
+ * Lifecycle of an incident. A working status names the step to run next, so a restart resumes by
+ * running the step for the stored status.
+ */
 public enum IncidentStatus {
     RECEIVED,
-    TRIAGING,
     DIAGNOSING,
-    DIAGNOSED,
     PLANNING,
     REVIEWING,
     AWAITING_APPROVAL,
