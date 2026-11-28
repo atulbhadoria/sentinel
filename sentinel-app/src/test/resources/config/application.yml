@@ -1,0 +1,14 @@
+# Test-only overrides (classpath:/config/ takes precedence over the main application.yml).
+sentinel:
+  approval:
+    secret: test-approval-secret-test-approval-secret
+  security:
+    users:
+      - username: alice
+        password: alice-password
+        roles: [APPROVER]
+      - username: victor
+        password: victor-password
+        roles: [VIEWER]
+  orchestrator:
+    retry-delay: 50ms
