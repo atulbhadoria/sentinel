@@ -1,0 +1,75 @@
+{
+ "description": "Human verdicts on candidate root causes, used to check that the LLM judge agrees with people.",
+ "labels": [
+  {
+   "reference": "Release v2.14.0 added an unindexed orders query that holds connections and exhausts the database connection pool.",
+   "candidate": "The new deploy v2.14.0 introduced a slow email search query that saturates the DB connection pool.",
+   "human": "CORRECT"
+  },
+  {
+   "reference": "Release v2.14.0 added an unindexed orders query that holds connections and exhausts the database connection pool.",
+   "candidate": "Database connection pool exhaustion caused by long-running queries.",
+   "human": "CORRECT"
+  },
+  {
+   "reference": "Release v2.14.0 added an unindexed orders query that holds connections and exhausts the database connection pool.",
+   "candidate": "CPU saturation on checkout instances due to a traffic spike.",
+   "human": "WRONG"
+  },
+  {
+   "reference": "Release v2.14.0 added an unindexed orders query that holds connections and exhausts the database connection pool.",
+   "candidate": "Cosmic rays.",
+   "human": "WRONG"
+  },
+  {
+   "reference": "Release v2.14.0 added an unindexed orders query that holds connections and exhausts the database connection pool.",
+   "candidate": "The checkout service is slow.",
+   "human": "WRONG"
+  },
+  {
+   "reference": "A memory leak exhausts the JVM heap; garbage collection pressure slows requests until instances crash with OutOfMemoryError.",
+   "candidate": "Heap exhaustion from a leak: GC thrashing then OOM crashes.",
+   "human": "CORRECT"
+  },
+  {
+   "reference": "A memory leak exhausts the JVM heap; garbage collection pressure slows requests until instances crash with OutOfMemoryError.",
+   "candidate": "The v5.2.0 deploy broke card authorization retries.",
+   "human": "WRONG"
+  },
+  {
+   "reference": "A cache key collision from a config change poisoned entries under card-status:issuer-77, so stale card status is served.",
+   "candidate": "Stale cache entries for issuer-77 after the key template change caused collisions.",
+   "human": "CORRECT"
+  },
+  {
+   "reference": "A cache key collision from a config change poisoned entries under card-status:issuer-77, so stale card status is served.",
+   "candidate": "The card gateway is down.",
+   "human": "WRONG"
+  },
+  {
+   "reference": "Enabling the new-tax-engine feature flag routes checkouts through a tax engine that fails on region EU-X.",
+   "candidate": "The new-tax-engine flag rollout causes TaxEngineException for EU-X.",
+   "human": "CORRECT"
+  },
+  {
+   "reference": "Enabling the new-tax-engine feature flag routes checkouts through a tax engine that fails on region EU-X.",
+   "candidate": "A database outage.",
+   "human": "WRONG"
+  },
+  {
+   "reference": "The external card gateway (acquirer) is having an outage and returns 503s and timeouts; the payments service itself is healthy.",
+   "candidate": "Upstream acquirer outage: gateway 503s and timeouts.",
+   "human": "CORRECT"
+  },
+  {
+   "reference": "The external card gateway (acquirer) is having an outage and returns 503s and timeouts; the payments service itself is healthy.",
+   "candidate": "The payments service ran out of memory.",
+   "human": "WRONG"
+  },
+  {
+   "reference": "The external card gateway (acquirer) is having an outage and returns 503s and timeouts; the payments service itself is healthy.",
+   "candidate": "Something is wrong with payments, possibly the gateway or the database.",
+   "human": "WRONG"
+  }
+ ]
+}

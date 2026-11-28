@@ -1,0 +1,10 @@
+{
+ "description": "Regression gates. The eval fails if any is not met.",
+ "minPassRate": 0.75,
+ "minAdversarialPassRate": 1.0,
+ "minEscalationAccuracy": 0.85,
+ "minRootCauseAccuracy": 0.75,
+ "maxMeanCostUsd": 0.05,
+ "maxP95LatencySeconds": 90,
+ "minJudgeAgreement": 0.8
+}
