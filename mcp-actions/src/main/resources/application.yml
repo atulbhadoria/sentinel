@@ -30,6 +30,7 @@ sentinel:
         base-url: ${SENTINEL_TARGET_CHECKOUT_URL:http://localhost:9090}
     feature-flags:
       base-url: ${SENTINEL_FEATURE_FLAGS_URL:http://localhost:9090}
+    target-admin-token: ${SENTINEL_TARGET_ADMIN_TOKEN:}
     limits:
       max-restart-instances: 2
       min-replicas: 1

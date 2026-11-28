@@ -11,8 +11,14 @@ import org.springframework.web.client.RestClient;
 public class TargetClient {
 
     private final RestClient http;
+    private final String adminToken;
 
     public TargetClient(RestClient.Builder builder) {
+        this(builder, null);
+    }
+
+    public TargetClient(RestClient.Builder builder, String adminToken) {
+        this.adminToken = adminToken;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(3));
         factory.setReadTimeout(Duration.ofSeconds(10));
@@ -20,7 +26,13 @@ public class TargetClient {
     }
 
     public TargetResponse post(URI url, Map<String, Object> body) {
-        return http.post().uri(url).contentType(MediaType.APPLICATION_JSON).body(body)
+        return http.post().uri(url).contentType(MediaType.APPLICATION_JSON)
+                .headers(h -> {
+                    if (adminToken != null && !adminToken.isBlank()) {
+                        h.set("X-Admin-Token", adminToken);
+                    }
+                })
+                .body(body)
                 .exchange((request, response) -> new TargetResponse(response.getStatusCode().value(),
                         new String(response.getBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)));
     }
