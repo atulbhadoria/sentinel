@@ -30,6 +30,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
+import org.springframework.ai.retry.NonTransientAiException;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -206,6 +207,12 @@ public class IncidentWorkflow {
                     reason, incident.status().name(), "attempt " + n));
             return n;
         });
+        if (e instanceof NonTransientAiException) {
+            // The provider refused for a reason a retry cannot fix (unknown model, bad key): stop now.
+            commit(incident, IncidentStatus.ESCALATED, null, null, "orchestrator", "escalated",
+                    step + " failed with a permanent provider error: " + reason, null);
+            return;
+        }
         if (attempts >= properties.maxAttempts()) {
             // Circuit breaker: stop retrying and hand the incident to a human.
             commit(incident, IncidentStatus.ESCALATED, null, null, "orchestrator", "escalated",

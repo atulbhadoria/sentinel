@@ -12,6 +12,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.retry.NonTransientAiException;
 
 /**
  * A deterministic stand-in for the LLM that plays all four agents. It tells them apart by their
@@ -20,7 +21,8 @@ import org.springframework.ai.chat.prompt.Prompt;
  * <ul>
  *   <li>contains "Revise": the critic asks for one revision, then approves;</li>
  *   <li>contains "Broken": diagnosis always answers with invalid output;</li>
- *   <li>contains "Noise": triage routes to IGNORE.</li>
+ *   <li>contains "Noise": triage routes to IGNORE;</li>
+ *   <li>contains "RetiredModel": every call fails like a retired model (permanent provider error).</li>
  * </ul>
  */
 public class ScriptedChatModel implements ChatModel {
@@ -40,6 +42,9 @@ public class ScriptedChatModel implements ChatModel {
         String agent = system.contains("TriageAgent") ? "triage" : system.contains("DiagnosisAgent") ? "diagnosis"
                 : system.contains("RemediationPlannerAgent") ? "planner" : system.contains("CriticAgent") ? "critic" : "unknown";
         calls.computeIfAbsent(agent, k -> new AtomicInteger()).incrementAndGet();
+        if (all.contains("RetiredModel")) {
+            throw new NonTransientAiException("HTTP 404 - The model has been deprecated (model_not_found)");
+        }
 
         return switch (agent) {
             case "triage" -> answer(all.contains("Noise")

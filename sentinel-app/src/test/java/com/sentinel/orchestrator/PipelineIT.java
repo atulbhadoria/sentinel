@@ -179,6 +179,17 @@ class PipelineIT {
     }
 
     @Test
+    void permanentProviderErrorsEscalateWithoutRetrying() throws Exception {
+        UUID id = fire("RetiredModelCheckoutLatency" + suffix());
+
+        awaitStatus(id, IncidentStatus.ESCALATED);
+
+        List<String> steps = steps(view(id));
+        assertThat(steps.stream().filter("step.failed"::equals)).hasSize(1);
+        assertThat(view(id).at("/timeline").toString()).contains("permanent provider error");
+    }
+
+    @Test
     void resumesFromTheLastCheckpointWithoutRepeatingCompletedSteps() throws Exception {
         // An incident whose triage and diagnosis were saved before a crash, as found on restart.
         UUID id = fire("CheckoutHighLatency" + suffix());
