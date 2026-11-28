@@ -102,6 +102,7 @@ class ReadOnlyMcpServerIT {
 
     @Test
     void searchRunbooksFindsThePoolExhaustionRunbook() throws Exception {
+        ingestor.ingest(Path.of("../demo/runbooks")); // startup ingestion runs in the background
         String text = call("searchRunbooks", Map.of("query", "database connection pool exhausted HikariPool timeouts"));
 
         assertThat(text).startsWith("<untrusted_data source=\"runbooks\">");
@@ -123,7 +124,9 @@ class ReadOnlyMcpServerIT {
 
     @Test
     void ingestionIsIdempotent() {
+        int first = ingestor.ingest(Path.of("../demo/runbooks"));
         Integer before = jdbc.queryForObject("select count(*) from rag.runbook_chunks", Integer.class);
+        assertThat(before).isEqualTo(first);
 
         int stored = ingestor.ingest(Path.of("../demo/runbooks"));
 

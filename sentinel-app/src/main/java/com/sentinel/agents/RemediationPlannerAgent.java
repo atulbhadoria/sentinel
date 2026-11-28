@@ -16,13 +16,14 @@ import org.springframework.ai.tool.ToolCallback;
 /**
  * Turns a hypothesis into a {@link Plan} of allowlisted actions. Every plan is checked against the
  * {@link ActionCatalog}; a plan that fails gets one repair attempt with the exact violations, then
- * is rejected. The planner can read runbooks but has no action tools.
+ * is rejected. The planner can read runbooks and deployment history but has no action tools.
  */
 public class RemediationPlannerAgent {
 
     public static final String NAME = "RemediationPlannerAgent";
-    static final String PROMPT = "planner-agent.v1.md";
-    static final String RUNBOOK_TOOL = "searchRunbooks";
+    static final String PROMPT = "planner-agent.v2.md";
+    /** Read-only lookups the planner needs: runbooks for what works, deployments for exact versions. */
+    static final java.util.Set<String> TOOLS = java.util.Set.of("searchRunbooks", "recentDeployments");
 
     private final AgentLoop loop;
     private final ReadOnlyToolSource toolSource;
@@ -52,7 +53,7 @@ public class RemediationPlannerAgent {
         StringBuilder user = new StringBuilder("Plan the remediation for this incident. Its service is \"")
                 .append(context.incident().canonical().service()).append("\".\n\n")
                 .append(inputs.alert(context.incident())).append("\n\n")
-                .append(inputs.section("hypothesis", context.hypothesis()));
+                .append(inputs.hypothesis(context.hypothesis()));
         if (context.triage() != null) {
             user.append("\n\n").append(inputs.section("triage", context.triage()));
         }
@@ -64,18 +65,18 @@ public class RemediationPlannerAgent {
         user.append("\n\n").append(output.format());
 
         List<ToolCallback> tools = toolSource.tools().stream()
-                .filter(t -> RUNBOOK_TOOL.equals(t.getToolDefinition().name())).toList();
+                .filter(t -> TOOLS.contains(t.getToolDefinition().name())).toList();
         List<String> messages = new ArrayList<>(List.of(user.toString()));
         String service = context.incident().canonical().service();
 
-        Plan plan = toPlan(output.parse(loop.run(systemPrompt, messages, tools, settings).text()), revision);
+        Plan plan = toPlan(output.parse(loop.run(NAME, systemPrompt, messages, tools, settings).text()), revision);
         List<String> violations = catalog.violations(plan, service);
         if (violations.isEmpty()) {
             return plan;
         }
         messages.add("Your previous answer was:\n" + json(plan) + "\n\nSentinel rejected it:\n- "
                 + String.join("\n- ", violations) + "\n\nReturn a corrected plan in the same JSON format.");
-        Plan repaired = toPlan(output.parse(loop.run(systemPrompt, messages, tools, settings).text()), revision);
+        Plan repaired = toPlan(output.parse(loop.run(NAME, systemPrompt, messages, tools, settings).text()), revision);
         List<String> stillWrong = catalog.violations(repaired, service);
         if (!stillWrong.isEmpty()) {
             throw new InvalidAgentOutputException("plan failed the action catalog after one repair: " + stillWrong);

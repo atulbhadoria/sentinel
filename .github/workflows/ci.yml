@@ -48,6 +48,8 @@ jobs:
             echo "OPENAI_API_KEY="
             echo "SENTINEL_APPROVAL_SECRET=$(openssl rand -hex 32)"
             echo "SENTINEL_APPROVER_PASSWORD=$(openssl rand -hex 16)"
+            echo "SENTINEL_WEBHOOK_TOKEN=$(openssl rand -hex 24)"
+            echo "SENTINEL_TARGET_ADMIN_TOKEN=$(openssl rand -hex 24)"
           } > .env
       - name: Start the stack
         run: docker compose up -d --build

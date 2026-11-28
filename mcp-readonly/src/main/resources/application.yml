@@ -27,6 +27,9 @@ spring:
         speech: none
         transcription: none
       moderation: none
+    retry:
+      # Fail fast: a missing or unreachable embedding provider should not stall the server.
+      max-attempts: 2
     openai:
       api-key: ${OPENAI_API_KEY:not-configured}
       embedding:
@@ -49,6 +52,13 @@ management:
         include: health,info
 
 sentinel:
+  telemetry:
+    # stub: bundled fixtures (tests, seeded demo). live: Prometheus + each service's /ops endpoints.
+    mode: ${SENTINEL_TELEMETRY_MODE:stub}
+    prometheus-url: ${SENTINEL_PROMETHEUS_URL:http://localhost:9091}
+    services:
+      checkout:
+        base-url: ${SENTINEL_CHECKOUT_OPS_URL:http://localhost:9090}
   rag:
     ingest-on-startup: true
     runbooks-dir: ${SENTINEL_RUNBOOKS_DIR:../demo/runbooks}

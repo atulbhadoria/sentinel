@@ -5,6 +5,7 @@
   "summary": "checkout p99 latency above 2s for 5 minutes",
   "labels": {
     "severity": "critical",
+    "threshold": "2",
     "team": "payments-platform",
     "env": "demo"
   },

@@ -8,6 +8,7 @@ import com.sentinel.domain.Plan;
 import com.sentinel.domain.Severity;
 import com.sentinel.domain.TimelineEvent;
 import com.sentinel.domain.Triage;
+import com.sentinel.llm.IncidentCost;
 import com.sentinel.orchestrator.Checkpoint;
 import com.sentinel.orchestrator.IncidentRepository;
 import jakarta.validation.Valid;
@@ -37,7 +38,7 @@ public class IncidentController {
 
     public record IncidentView(UUID id, IncidentStatus status, Severity severity, String fingerprint, String alertName,
                                String service, Triage triage, Hypothesis hypothesis, Plan plan, Critique critique,
-                               List<TimelineEvent> timeline) {
+                               IncidentCost.Summary cost, List<TimelineEvent> timeline) {
     }
 
     public record IncidentSummary(UUID id, IncidentStatus status, String severity, String alertName, String service,
@@ -51,8 +52,10 @@ public class IncidentController {
     private final IncidentRepository incidents;
     private final ApprovalService approvals;
     private final JdbcClient jdbc;
+    private final IncidentCost cost;
 
-    public IncidentController(IncidentRepository incidents, ApprovalService approvals, JdbcClient jdbc) {
+    public IncidentController(IncidentRepository incidents, ApprovalService approvals, JdbcClient jdbc, IncidentCost cost) {
+        this.cost = cost;
         this.incidents = incidents;
         this.approvals = approvals;
         this.jdbc = jdbc;
@@ -80,7 +83,7 @@ public class IncidentController {
                 incidents.checkpoint(id, Checkpoint.HYPOTHESIS, Hypothesis.class).orElse(null),
                 incidents.checkpoint(id, Checkpoint.PLAN, Plan.class).orElse(null),
                 incidents.checkpoint(id, Checkpoint.CRITIQUE, Critique.class).orElse(null),
-                i.timeline());
+                cost.of(id), i.timeline());
     }
 
     @PostMapping("/{id}/approval")

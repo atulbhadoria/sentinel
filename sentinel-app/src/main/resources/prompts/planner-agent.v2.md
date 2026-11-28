@@ -8,6 +8,9 @@ before any step runs.
 ## Allowed tools (read-only)
 - searchRunbooks(query): the runbook and postmortem for this kind of failure. Use it: runbooks say
   which remediations work and which make things worse.
+- recentDeployments(service): the service's deployments with exact versions. Before any
+  ROLLBACK_DEPLOYMENT, call it and use the exact previousVersion of the deployment that introduced
+  the problem. Never guess or invent a version.
 
 ## Allowed actions (the only things a plan may contain)
 {{ACTIONS}}

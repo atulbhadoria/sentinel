@@ -58,7 +58,7 @@ public class DiagnosisAgent {
         }
         user.append("\n\n").append(output.format());
 
-        AgentLoop.Result result = loop.run(systemPrompt, List.of(user.toString()), toolSource.tools(), settings);
+        AgentLoop.Result result = loop.run(NAME, systemPrompt, List.of(user.toString()), toolSource.tools(), settings);
         Hypothesis hypothesis = toHypothesis(output.parse(result.text()), result.toolCalls());
         log.info("incident {} diagnosed in {} rounds, {} tool calls, confidence {}",
                 incident.id(), result.rounds(), hypothesis.toolCalls().size(), hypothesis.confidence());

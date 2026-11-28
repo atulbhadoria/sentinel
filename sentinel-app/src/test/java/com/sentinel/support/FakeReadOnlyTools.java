@@ -20,6 +20,9 @@ import org.springframework.ai.tool.method.MethodToolCallbackProvider;
  */
 public class FakeReadOnlyTools {
 
+    /** Set by tests to make metrics look healthy, as after a successful remediation. */
+    public static final java.util.concurrent.atomic.AtomicBoolean RECOVERED = new java.util.concurrent.atomic.AtomicBoolean();
+
     public static ReadOnlyToolSource source() {
         ToolCallback[] callbacks = MethodToolCallbackProvider.builder().toolObjects(new FakeReadOnlyTools()).build()
                 .getToolCallbacks();
@@ -39,17 +42,26 @@ public class FakeReadOnlyTools {
                                @ToolParam(description = "window") String window) {
         requireService(service);
         TimeWindow.parse(window);
-        String samples = switch (metric) {
-            case "http_request_duration_p99_seconds" -> "[0.24,0.25,0.23,0.26,3.0,3.1,2.9,3.2]";
-            case "db_pool_active_connections" -> "[4,5,4,5,10,10,10,10]";
-            case "db_pool_max_connections" -> "[10,10,10,10,10,10,10,10]";
-            case "db_pool_pending_requests" -> "[0,0,0,0,31,38,42,40]";
-            case "cpu_usage_ratio" -> "[0.34,0.35,0.33,0.36,0.34,0.35,0.33,0.35]";
-            case "http_requests_error_ratio" -> "[0.002,0.002,0.003,0.002,0.10,0.11,0.12,0.11]";
-            default -> "[]";
+        List<Double> values = switch (metric) {
+            case "http_request_duration_p99_seconds" -> List.of(0.24, 0.25, 0.23, 0.26, 3.0, 3.1, 2.9, 3.2);
+            case "db_pool_active_connections" -> List.of(4.0, 5.0, 4.0, 5.0, 10.0, 10.0, 10.0, 10.0);
+            case "db_pool_max_connections" -> List.of(10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0);
+            case "db_pool_pending_requests" -> List.of(0.0, 0.0, 0.0, 0.0, 31.0, 38.0, 42.0, 40.0);
+            case "cpu_usage_ratio" -> List.of(0.34, 0.35, 0.33, 0.36, 0.34, 0.35, 0.33, 0.35);
+            case "http_requests_error_ratio" -> List.of(0.002, 0.002, 0.003, 0.002, 0.10, 0.11, 0.12, 0.11);
+            default -> List.of();
         };
+        if (RECOVERED.get() && metric.equals("http_request_duration_p99_seconds")) {
+            values = List.of(3.1, 2.9, 0.4, 0.26);
+        }
+        java.time.Instant now = java.time.Instant.now();
+        StringBuilder samples = new StringBuilder("[");
+        for (int i = 0; i < values.size(); i++) {
+            samples.append(i == 0 ? "" : ",").append("{\"at\":\"").append(now.minusSeconds(300L * (values.size() - 1 - i)))
+                    .append("\",\"value\":").append(values.get(i)).append("}");
+        }
         return UntrustedContent.wrap("metrics", "{\"service\":\"" + service + "\",\"metric\":\"" + metric
-                + "\",\"window\":\"" + window + "\",\"stepMinutes\":5,\"values\":" + samples + "}");
+                + "\",\"window\":\"" + window + "\",\"samples\":" + samples.append("]") + "}");
     }
 
     @Tool(name = "fetchLogs", resultConverter = PlainText.class, description = "Read-only. Recent log lines for a service.")

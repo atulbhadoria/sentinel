@@ -1,5 +1,6 @@
 package com.sentinel.tools.readonly;
 
+import com.sentinel.tools.action.McpConnections;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.util.Arrays;
 import java.util.List;
@@ -17,7 +18,8 @@ public class McpReadOnlyToolSource implements ReadOnlyToolSource {
     private final List<McpSyncClient> clients;
 
     public McpReadOnlyToolSource(List<McpSyncClient> clients) {
-        this.clients = List.copyOf(clients);
+        // Only the read-only connection: the action server's tools are never offered to agents.
+        this.clients = clients.stream().filter(c -> McpConnections.is(c, McpConnections.READONLY)).toList();
     }
 
     @Override
@@ -29,6 +31,7 @@ public class McpReadOnlyToolSource implements ReadOnlyToolSource {
                 .getToolCallbacks();
         List<ToolCallback> allowed = Arrays.stream(advertised)
                 .filter(t -> ReadOnlyTools.NAMES.contains(t.getToolDefinition().name()))
+                .<ToolCallback>map(McpTextResult::new)
                 .toList();
         if (allowed.size() != advertised.length) {
             log.warn("ignoring tools outside the read-only allowlist: {}", Arrays.stream(advertised)

@@ -1,0 +1,17 @@
+route:
+  receiver: sentinel
+  group_by: [alertname, service]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: sentinel
+    webhook_configs:
+      - url: http://sentinel:8080/webhooks/alert
+        send_resolved: true
+        http_config:
+          authorization:
+            type: Bearer
+            # Written from SENTINEL_WEBHOOK_TOKEN when the container starts (see docker-compose.yml).
+            credentials_file: /tmp/sentinel-webhook-token

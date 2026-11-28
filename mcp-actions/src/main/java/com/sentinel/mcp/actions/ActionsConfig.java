@@ -30,7 +30,7 @@ public class ActionsConfig {
 
     @Bean
     ActionTools actionTools(ActionsProperties properties, ActionGate gate, RestClient.Builder http) {
-        return new ActionTools(properties, gate, new TargetClient(http), new TicketLog());
+        return new ActionTools(properties, gate, new TargetClient(http, properties.targetAdminToken()), new TicketLog());
     }
 
     @Bean

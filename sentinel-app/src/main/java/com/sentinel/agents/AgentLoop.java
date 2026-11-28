@@ -29,24 +29,40 @@ public class AgentLoop {
     public record Result(String text, List<ToolCallRecord> toolCalls, int rounds) {
     }
 
-    private final ChatModel chatModel;
-    private final ToolCallingManager toolCallingManager;
-
-    public AgentLoop(ChatModel chatModel, ToolCallingManager toolCallingManager) {
-        this.chatModel = chatModel;
-        this.toolCallingManager = toolCallingManager;
+    /** Receives the tokens of every model call. */
+    public interface UsageListener {
+        void record(String agent, String model, int promptTokens, int completionTokens);
     }
 
-    public Result run(String systemPrompt, List<String> userMessages, List<ToolCallback> tools, AgentSettings settings) {
+    private final ChatModel chatModel;
+    private final ToolCallingManager toolCallingManager;
+    private final java.util.function.UnaryOperator<String> models;
+    private final UsageListener usage;
+
+    public AgentLoop(ChatModel chatModel, ToolCallingManager toolCallingManager) {
+        this(chatModel, toolCallingManager, m -> m, (a, m, p, c) -> { });
+    }
+
+    public AgentLoop(ChatModel chatModel, ToolCallingManager toolCallingManager,
+                     java.util.function.UnaryOperator<String> models, UsageListener usage) {
+        this.chatModel = chatModel;
+        this.toolCallingManager = toolCallingManager;
+        this.models = models;
+        this.usage = usage;
+    }
+
+    public Result run(String agent, String systemPrompt, List<String> userMessages, List<ToolCallback> tools,
+                      AgentSettings settings) {
         ToolCallRecorder recorder = new ToolCallRecorder(settings.maxToolCalls());
         Set<String> allowed = tools.stream().map(t -> t.getToolDefinition().name()).collect(Collectors.toSet());
-        ToolCallingChatOptions options = options(tools, recorder, settings);
+        String model = models.apply(settings.model());
+        ToolCallingChatOptions options = options(tools, recorder, settings, model);
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage(systemPrompt));
         userMessages.forEach(m -> messages.add(new UserMessage(m)));
         Prompt prompt = new Prompt(messages, options);
 
-        ChatResponse response = chatModel.call(prompt);
+        ChatResponse response = call(agent, model, prompt);
         int rounds = 0;
         while (response != null && response.hasToolCalls()) {
             if (++rounds > settings.maxRounds()) {
@@ -55,9 +71,21 @@ public class AgentLoop {
             requireAllowedTools(response, allowed);
             ToolExecutionResult result = toolCallingManager.executeToolCalls(prompt, response);
             prompt = new Prompt(result.conversationHistory(), options);
-            response = chatModel.call(prompt);
+            response = call(agent, model, prompt);
         }
         return new Result(finalText(response), recorder.calls(), rounds);
+    }
+
+    private ChatResponse call(String agent, String model, Prompt prompt) {
+        ChatResponse response = chatModel.call(prompt);
+        if (response != null && response.getMetadata() != null && response.getMetadata().getUsage() != null) {
+            var u = response.getMetadata().getUsage();
+            String reported = response.getMetadata().getModel();
+            usage.record(agent, reported == null || reported.isBlank() ? String.valueOf(model) : reported,
+                    u.getPromptTokens() == null ? 0 : u.getPromptTokens(),
+                    u.getCompletionTokens() == null ? 0 : u.getCompletionTokens());
+        }
+        return response;
     }
 
     /** The agent may only call the tools it was given; anything else is a guardrail violation, not a tool error. */
@@ -73,12 +101,13 @@ public class AgentLoop {
         }
     }
 
-    private static ToolCallingChatOptions options(List<ToolCallback> tools, ToolCallRecorder recorder, AgentSettings settings) {
+    private static ToolCallingChatOptions options(List<ToolCallback> tools, ToolCallRecorder recorder, AgentSettings settings,
+                                                  String model) {
         ToolCallingChatOptions.Builder builder = ToolCallingChatOptions.builder()
                 .toolCallbacks(tools.stream().<ToolCallback>map(t -> new RecordingToolCallback(t, recorder)).toList())
                 .internalToolExecutionEnabled(false);
-        if (settings.model() != null && !settings.model().isBlank()) {
-            builder.model(settings.model());
+        if (model != null && !model.isBlank()) {
+            builder.model(model);
         }
         if (settings.temperature() != null) {
             builder.temperature(settings.temperature());

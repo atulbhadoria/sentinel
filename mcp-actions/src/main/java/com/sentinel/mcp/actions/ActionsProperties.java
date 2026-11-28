@@ -15,6 +15,7 @@ import org.springframework.validation.annotation.Validated;
  * @param targets        services this server may act on, by name; anything else is refused
  * @param featureFlags   the target that hosts feature flags
  * @param limits         blast-radius limits applied even to approved actions
+ * @param targetAdminToken sent to targets' admin endpoints as X-Admin-Token; may be blank
  */
 @Validated
 @ConfigurationProperties("sentinel.actions")
@@ -22,7 +23,8 @@ public record ActionsProperties(
         @NotBlank String approvalSecret,
         @NotNull Map<String, @Valid Target> targets,
         @NotNull @Valid Target featureFlags,
-        @NotNull @Valid Limits limits) {
+        @NotNull @Valid Limits limits,
+        String targetAdminToken) {
 
     public record Target(@NotNull URI baseUrl) {
     }

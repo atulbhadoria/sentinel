@@ -47,11 +47,11 @@ class AlertWebhookIT {
     void alertmanagerAlertBecomesOneIncidentAndRepeatsAreDeduplicated() throws Exception {
         String body = payload("alertmanager-checkout-latency.json", UUID.randomUUID().toString().substring(0, 8));
 
-        String first = mvc.perform(post("/webhooks/alert").contentType(MediaType.APPLICATION_JSON).content(body))
+        String first = mvc.perform(post("/webhooks/alert").header("Authorization", "Bearer test-webhook-token").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accepted[0].deduplicated").value(false))
                 .andReturn().getResponse().getContentAsString();
-        mvc.perform(post("/webhooks/alert").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/webhooks/alert").header("Authorization", "Bearer test-webhook-token").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accepted[0].deduplicated").value(true));
 
@@ -69,9 +69,9 @@ class AlertWebhookIT {
     void resolvedNoticesAreRecordedButStartNothing() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String firing = payload("alertmanager-checkout-latency.json", suffix);
-        mvc.perform(post("/webhooks/alert").contentType(MediaType.APPLICATION_JSON).content(firing)).andExpect(status().isOk());
+        mvc.perform(post("/webhooks/alert").header("Authorization", "Bearer test-webhook-token").contentType(MediaType.APPLICATION_JSON).content(firing)).andExpect(status().isOk());
 
-        mvc.perform(post("/webhooks/alert").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/webhooks/alert").header("Authorization", "Bearer test-webhook-token").contentType(MediaType.APPLICATION_JSON)
                         .content(firing.replace("\"status\": \"firing\"", "\"status\": \"resolved\"")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resolvedNotices").value(1))
@@ -81,17 +81,29 @@ class AlertWebhookIT {
 
     @Test
     void genericSchemaIsAccepted() throws Exception {
-        mvc.perform(post("/webhooks/alert").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/webhooks/alert").header("Authorization", "Bearer test-webhook-token").contentType(MediaType.APPLICATION_JSON)
                         .content(payload("seed-alert-checkout-latency.json", UUID.randomUUID().toString().substring(0, 8))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accepted.length()").value(1));
     }
 
     @Test
+    void alertsWithoutTheRightTokenAreRejected() throws Exception {
+        String body = payload("alertmanager-checkout-latency.json", UUID.randomUUID().toString().substring(0, 8));
+
+        mvc.perform(post("/webhooks/alert").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/webhooks/alert").header("Authorization", "Bearer wrong-token")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        verify(queue, times(0)).enqueue(any());
+    }
+
+    @Test
     void unrecognizedOrAllInvalidPayloadsAre400() throws Exception {
-        mvc.perform(post("/webhooks/alert").contentType(MediaType.APPLICATION_JSON).content("{\"hello\":\"world\"}"))
+        mvc.perform(post("/webhooks/alert").header("Authorization", "Bearer test-webhook-token").contentType(MediaType.APPLICATION_JSON).content("{\"hello\":\"world\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/webhooks/alert").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/webhooks/alert").header("Authorization", "Bearer test-webhook-token").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\":\"4\",\"alerts\":[{\"status\":\"firing\",\"labels\":{\"alertname\":\"A\"}}]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.rejected[0].reason").exists());

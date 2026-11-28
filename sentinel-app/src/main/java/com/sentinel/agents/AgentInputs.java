@@ -31,6 +31,18 @@ final class AgentInputs {
         return section("alert", alert);
     }
 
+    /**
+     * The hypothesis as later agents see it: conclusion and evidence only. Sentinel's tool-call
+     * records (raw outputs, timings) are for audit, not for the planner or critic.
+     */
+    String hypothesis(com.sentinel.domain.Hypothesis h) {
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("rootCause", h.rootCause());
+        view.put("confidence", h.confidence());
+        view.put("evidence", h.evidence());
+        return section("hypothesis", view);
+    }
+
     String section(String source, Object value) {
         try {
             return UntrustedContent.wrap(source, mapper.writeValueAsString(value));

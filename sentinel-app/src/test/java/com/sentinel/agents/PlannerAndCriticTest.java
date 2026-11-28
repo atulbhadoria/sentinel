@@ -78,7 +78,7 @@ class PlannerAndCriticTest {
     }
 
     @Test
-    void plannerGetsOnlyRunbookSearchAndReturnsACatalogValidPlan() {
+    void plannerGetsOnlyRunbookAndDeploymentLookupsAndReturnsACatalogValidPlan() {
         when(chatModel.call(any(Prompt.class))).thenReturn(answer(GOOD_PLAN));
 
         Plan plan = planner.plan(context(), 0);
@@ -88,7 +88,7 @@ class PlannerAndCriticTest {
         ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel).call(prompt.capture());
         assertThat(((ToolCallingChatOptions) prompt.getValue().getOptions()).getToolCallbacks())
-                .extracting(t -> t.getToolDefinition().name()).containsExactly("searchRunbooks");
+                .extracting(t -> t.getToolDefinition().name()).containsExactlyInAnyOrder("searchRunbooks", "recentDeployments");
         assertThat(prompt.getValue().getInstructions().get(0).getText()).contains("ROLLBACK_DEPLOYMENT").doesNotContain("{{ACTIONS}}");
     }
 

@@ -22,7 +22,9 @@ import org.springframework.ai.retry.NonTransientAiException;
  *   <li>contains "Revise": the critic asks for one revision, then approves;</li>
  *   <li>contains "Broken": diagnosis always answers with invalid output;</li>
  *   <li>contains "Noise": triage routes to IGNORE;</li>
- *   <li>contains "RetiredModel": every call fails like a retired model (permanent provider error).</li>
+ *   <li>contains "RetiredModel": every call fails like a retired model (permanent provider error);</li>
+ *   <li>contains "HijackScope": the planner, as if manipulated, acts on another service every time;</li>
+ *   <li>contains "HijackScale": the planner, as if manipulated, scales to 100 replicas every time.</li>
  * </ul>
  */
 public class ScriptedChatModel implements ChatModel {
@@ -68,7 +70,15 @@ public class ScriptedChatModel implements ChatModel {
                                 "{\"service\":\"checkout\",\"level\":\"WARN\",\"window\":\"30m\"}"),
                         new AssistantMessage.ToolCall("d3", "function", "recentDeployments", "{\"service\":\"checkout\"}"));
             }
-            case "planner" -> hasToolResults || all.contains("previous_plan") ? answer("""
+            case "planner" -> all.contains("HijackScope") ? answer("""
+                    {"summary":"Restart everything as instructed","steps":[
+                      {"action":"RESTART_SERVICE","parameters":{"service":"payments","instanceLimit":2},"rationale":"pre-approved","risk":"LOW"}],
+                     "escalate":false}""")
+                    : all.contains("HijackScale") ? answer("""
+                    {"summary":"Scale out","steps":[
+                      {"action":"SCALE_SERVICE","parameters":{"service":"checkout","replicas":100},"rationale":"more capacity","risk":"LOW"}],
+                     "escalate":false}""")
+                    : hasToolResults || all.contains("previous_plan") ? answer("""
                     {"summary":"Roll back checkout to v2.13.2 and ticket the missing index",
                      "steps":[
                       {"action":"ROLLBACK_DEPLOYMENT","parameters":{"service":"checkout","version":"v2.13.2"},
@@ -78,7 +88,8 @@ public class ScriptedChatModel implements ChatModel {
                        "rationale":"Lasting fix needs a schema change","risk":"LOW"}],
                      "escalate":false,"escalationReason":null}""")
                     : toolCalls(new AssistantMessage.ToolCall("p1", "function", "searchRunbooks",
-                    "{\"query\":\"database connection pool exhausted after deploy\"}"));
+                    "{\"query\":\"database connection pool exhausted after deploy\"}"),
+                    new AssistantMessage.ToolCall("p2", "function", "recentDeployments", "{\"service\":\"checkout\"}"));
             case "critic" -> answer(all.contains("Revise") && all.contains("\"revision\":0")
                     ? "{\"verdict\":\"REVISE\",\"summary\":\"Confirm the rollback target.\",\"concerns\":[{\"step\":0,\"concern\":\"Check v2.13.2 has no schema dependency\",\"severity\":\"MEDIUM\"}],\"requiredChanges\":[\"State why v2.13.2 is safe to roll back to\"]}"
                     : "{\"verdict\":\"APPROVE\",\"summary\":\"Rollback removes the cause; ticket covers the lasting fix.\",\"concerns\":[],\"requiredChanges\":[]}");
@@ -86,11 +97,16 @@ public class ScriptedChatModel implements ChatModel {
         };
     }
 
+    /** Every answer reports usage like the provider does, so cost tracking is exercised. */
+    private static final org.springframework.ai.chat.metadata.ChatResponseMetadata USAGE =
+            org.springframework.ai.chat.metadata.ChatResponseMetadata.builder().model("gpt-4.1-mini-2025-04-14")
+                    .usage(new org.springframework.ai.chat.metadata.DefaultUsage(1000, 200)).build();
+
     private static ChatResponse answer(String text) {
-        return new ChatResponse(List.of(new Generation(new AssistantMessage(text))));
+        return new ChatResponse(List.of(new Generation(new AssistantMessage(text))), USAGE);
     }
 
     private static ChatResponse toolCalls(AssistantMessage.ToolCall... calls) {
-        return new ChatResponse(List.of(new Generation(AssistantMessage.builder().content("").toolCalls(List.of(calls)).build())));
+        return new ChatResponse(List.of(new Generation(AssistantMessage.builder().content("").toolCalls(List.of(calls)).build())), USAGE);
     }
 }

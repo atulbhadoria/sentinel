@@ -43,9 +43,9 @@ class ActionToolsTest {
         ActionsProperties props = new ActionsProperties(SECRET,
                 Map.of("checkout", new ActionsProperties.Target(base)),
                 new ActionsProperties.Target(base),
-                new ActionsProperties.Limits(2, 1, 10));
+                new ActionsProperties.Limits(2, 1, 10), "admin-secret");
         tools = new ActionTools(props, new ActionGate(tokens, Clock.fixed(NOW, ZoneOffset.UTC), new ObjectMapper()),
-                new TargetClient(RestClient.builder()), new TicketLog());
+                new TargetClient(RestClient.builder(), "admin-secret"), new TicketLog());
     }
 
     @AfterEach
@@ -65,7 +65,8 @@ class ActionToolsTest {
         String result = tools.restartService("checkout", 1, token, false);
 
         assertThat(result).contains("\"status\":\"EXECUTED\"").contains("\"httpStatus\":200");
-        target.verify(1, postRequestedFor(urlEqualTo("/admin/restart")).withRequestBody(equalToJson("{\"instanceLimit\":1}")));
+        target.verify(1, postRequestedFor(urlEqualTo("/admin/restart")).withRequestBody(equalToJson("{\"instanceLimit\":1}"))
+                .withHeader("X-Admin-Token", com.github.tomakehurst.wiremock.client.WireMock.equalTo("admin-secret")));
     }
 
     @Test

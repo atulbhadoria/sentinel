@@ -31,13 +31,13 @@ public class CriticAgent {
     public Critique review(IncidentContext context) {
         StringBuilder user = new StringBuilder("Review this remediation plan.\n\n")
                 .append(inputs.alert(context.incident())).append("\n\n")
-                .append(inputs.section("hypothesis", context.hypothesis())).append("\n\n");
+                .append(inputs.hypothesis(context.hypothesis())).append("\n\n");
         if (context.triage() != null) {
             user.append(inputs.section("triage", context.triage())).append("\n\n");
         }
         user.append(inputs.section("plan", context.plan())).append("\n\n").append(output.format());
 
-        Critique critique = output.parse(loop.run(systemPrompt, List.of(user.toString()), List.of(), settings).text());
+        Critique critique = output.parse(loop.run(NAME, systemPrompt, List.of(user.toString()), List.of(), settings).text());
         if (critique.verdict() == Verdict.REVISE && critique.requiredChanges().isEmpty()) {
             throw new InvalidAgentOutputException("a REVISE verdict must list the required changes");
         }

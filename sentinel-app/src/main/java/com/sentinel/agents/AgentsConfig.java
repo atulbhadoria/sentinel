@@ -2,6 +2,8 @@ package com.sentinel.agents;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sentinel.guardrails.ActionCatalog;
+import com.sentinel.llm.LlmProperties;
+import com.sentinel.llm.UsageRecorder;
 import com.sentinel.guardrails.StructuredOutputValidator;
 import com.sentinel.tools.readonly.McpReadOnlyToolSource;
 import com.sentinel.tools.readonly.ReadOnlyToolSource;
@@ -18,7 +20,7 @@ import org.springframework.context.annotation.Configuration;
  * the planner only runbook search, triage and critic none. No agent is ever given an action tool.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(AgentsProperties.class)
+@EnableConfigurationProperties({AgentsProperties.class, LlmProperties.class})
 public class AgentsConfig {
 
     @Bean
@@ -27,8 +29,8 @@ public class AgentsConfig {
     }
 
     @Bean
-    AgentLoop agentLoop(ChatModel chatModel, ToolCallingManager toolCallingManager) {
-        return new AgentLoop(chatModel, toolCallingManager);
+    AgentLoop agentLoop(ChatModel chatModel, ToolCallingManager toolCallingManager, LlmProperties llm, UsageRecorder usage) {
+        return new AgentLoop(chatModel, toolCallingManager, llm::resolve, usage::record);
     }
 
     @Bean

@@ -31,6 +31,7 @@
         <module>mcp-readonly</module>
         <module>mcp-actions</module>
         <module>sentinel-app</module>
+        <module>demo/faulty-service</module>
     </modules>
 
     <properties>

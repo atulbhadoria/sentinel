@@ -1,0 +1,15 @@
+groups:
+  - name: checkout
+    rules:
+      - alert: CheckoutHighLatency
+        expr: histogram_quantile(0.99, sum(rate(checkout_request_duration_seconds_bucket{service="checkout"}[1m])) by (le)) > 2
+        for: 30s
+        labels:
+          severity: critical
+          service: checkout
+          # Sentinel uses these to investigate and to verify the fix.
+          metric: http_request_duration_p99_seconds
+          threshold: "2"
+          team: payments-platform
+        annotations:
+          summary: checkout p99 latency above 2s

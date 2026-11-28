@@ -43,3 +43,41 @@ jobs:
         with:
           name: live-test-reports
           path: target/surefire-reports/
+
+  # Slice 3 acceptance with the real model: break the service, real Prometheus alert, four agents,
+  # approval, execution through the action server, verification from Prometheus.
+  demo-loop:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-live')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Package
+        run: ./mvnw -B -DskipTests package
+      - name: Configure
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          {
+            echo "OPENAI_API_KEY=$OPENAI_API_KEY"
+            echo "SENTINEL_APPROVAL_SECRET=$(openssl rand -hex 32)"
+            echo "SENTINEL_APPROVER_PASSWORD=$(openssl rand -hex 16)"
+            echo "SENTINEL_WEBHOOK_TOKEN=$(openssl rand -hex 24)"
+            echo "SENTINEL_TARGET_ADMIN_TOKEN=$(openssl rand -hex 24)"
+          } > .env
+      - name: Start the stack
+        run: docker compose up -d --build
+      # No smoke test here: its sample alert would open the same incident the demo is about to cause.
+      - name: Demo loop
+        run: ./scripts/demo.sh --auto-approve
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs sentinel mcp-readonly mcp-actions alertmanager
+      - name: Stop
+        if: always()
+        run: docker compose down -v

@@ -41,6 +41,9 @@ spring:
           connections:
             readonly:
               url: ${SENTINEL_READONLY_MCP_URL:http://localhost:8081}
+            # Used only by the executor, never offered to agents.
+            actions:
+              url: ${SENTINEL_ACTIONS_MCP_URL:http://localhost:8082}
 
 server:
   port: 8080
@@ -49,7 +52,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  tracing:
+    sampling:
+      probability: 1.0
   endpoint:
     health:
       show-details: always
@@ -58,14 +64,27 @@ sentinel:
   approval:
     # Required, no default: shared with mcp-actions, at least 32 bytes.
     secret: ${SENTINEL_APPROVAL_SECRET:}
-    token-ttl: 1h
+    # Short-lived: an approval must be executed soon after it is given. Cleared once its step runs.
+    token-ttl: 15m
   security:
+    # Alert sources (Alertmanager) send this as a bearer token. Required: blank rejects every alert.
+    webhook-token: ${SENTINEL_WEBHOOK_TOKEN:}
     # HTTP Basic users for the incident API. Approvers can decide on plans; viewers can only read.
     # A user with an empty password is skipped, so with nothing configured no one can approve.
     users:
       - username: ${SENTINEL_APPROVER_USER:oncall}
         password: ${SENTINEL_APPROVER_PASSWORD:}
         roles: [APPROVER]
+  executor:
+    # live: act after approval. dry-run: describe every step, change nothing, hand back to a human.
+    mode: ${SENTINEL_EXECUTOR_MODE:live}
+    # Upper bound on instances an incident's plan may touch in total, on top of per-action limits.
+    max-blast-radius: 4
+    verify-delay: 30s
+    verify-interval: 15s
+    verify-timeout: 5m
+    breaker-threshold: 3
+    breaker-cooldown: 5m
   queue:
     workers: 2
   orchestrator:
@@ -73,26 +92,36 @@ sentinel:
     max-attempts: 3
     retry-delay: 10s
     max-revisions: 1
+  llm:
+    # Model routing: agents name a tier, the tier names a model. Change models here.
+    # gpt-4.1-nano (the first choice for "cheap") is retired; both tiers use gpt-4.1-mini until a
+    # cheaper model is verified with the live tests.
+    models:
+      cheap: ${SENTINEL_CHEAP_MODEL:gpt-4.1-mini}
+      strong: ${SENTINEL_STRONG_MODEL:gpt-4.1-mini}
+    # USD per million tokens. Check against the provider's current price list before relying on cost figures.
+    # Keys are bracketed because model ids contain dots.
+    pricing:
+      "[gpt-4.1-mini]": { input-per-million: 0.40, output-per-million: 1.60 }
+      "[gpt-4.1]": { input-per-million: 2.00, output-per-million: 8.00 }
   agents:
-    # Per-agent models. gpt-4.1-nano was retired (live run, 2026-11-28); a verified cheaper triage
-    # model is chosen with cost routing in Slice 3.
     triage:
-      model: ${SENTINEL_TRIAGE_MODEL:gpt-4.1-mini}
+      model: cheap
       temperature: 0.0
       max-tool-calls: 0
       max-rounds: 0
     diagnosis:
-      model: ${SENTINEL_DIAGNOSIS_MODEL:gpt-4.1-mini}
+      model: strong
       temperature: 0.0
       max-tool-calls: 10
       max-rounds: 6
     planner:
-      model: ${SENTINEL_PLANNER_MODEL:gpt-4.1-mini}
+      model: strong
       temperature: 0.0
       max-tool-calls: 3
       max-rounds: 3
     critic:
-      model: ${SENTINEL_CRITIC_MODEL:gpt-4.1-mini}
+      model: strong
       temperature: 0.0
       max-tool-calls: 0
       max-rounds: 0
