@@ -1,0 +1,36 @@
+server:
+  port: ${PORT:8082}
+
+spring:
+  application:
+    name: mcp-actions
+  ai:
+    mcp:
+      server:
+        name: sentinel-actions
+        version: 0.1.0
+        type: SYNC
+        protocol: STATELESS
+        instructions: >
+          State-changing actions. Every call that is not a dry-run must carry an approval token
+          issued by Sentinel for exactly that action and those parameters.
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+sentinel:
+  actions:
+    # Required, no default: the server refuses to start without a 32+ byte secret.
+    approval-secret: ${SENTINEL_APPROVAL_SECRET:}
+    targets:
+      checkout:
+        base-url: ${SENTINEL_TARGET_CHECKOUT_URL:http://localhost:9090}
+    feature-flags:
+      base-url: ${SENTINEL_FEATURE_FLAGS_URL:http://localhost:9090}
+    limits:
+      max-restart-instances: 2
+      min-replicas: 1
+      max-replicas: 10

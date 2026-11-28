@@ -29,6 +29,7 @@
     <modules>
         <module>sentinel-common</module>
         <module>mcp-readonly</module>
+        <module>mcp-actions</module>
         <module>sentinel-app</module>
     </modules>
 

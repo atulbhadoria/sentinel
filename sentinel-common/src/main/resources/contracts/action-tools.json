@@ -1,0 +1,11 @@
+{
+  "description": "Contract for the action MCP server. Every tool also takes approvalToken and dryRun.",
+  "tools": [
+    {"name": "restartService",     "parameters": ["service", "instanceLimit"]},
+    {"name": "scaleService",       "parameters": ["service", "replicas"]},
+    {"name": "rollbackDeployment", "parameters": ["service", "version"]},
+    {"name": "clearCache",         "parameters": ["service", "cacheKey"]},
+    {"name": "toggleFeatureFlag",  "parameters": ["flag", "state"]},
+    {"name": "openTicket",         "parameters": ["summary", "details"]}
+  ]
+}
