@@ -1,6 +1,4 @@
 /**
- * Allowlisted state-changing action tools (restart, scale, rollback, clearCache, toggleFlag, ticket) and their MCP server. Only callable by the executor after human approval.
- *
- * <p>Empty in the scaffold; populated by Slice 2 (definitions, MCP server) and Slice 3 (execution) (see SPEC.md and PROGRESS.md).
+ * Client side of the action MCP server, used by the executor in Slice 3. The actions themselves run in the separate mcp-actions server and are never given to an agent.
  */
 package com.sentinel.tools.action;

@@ -1,6 +1,4 @@
 /**
- * Plan execution: dry-run, idempotency keys, blast-radius limits, circuit breaker, verification and compensating rollback.
- *
- * <p>Empty in the scaffold; populated by Slice 3 (see SPEC.md and PROGRESS.md).
+ * Executes approved actions through the action MCP server: dry-run, idempotency, circuit breaker, verification and rollback. Arrives in Slice 3.
  */
 package com.sentinel.executor;

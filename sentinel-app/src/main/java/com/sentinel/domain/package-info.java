@@ -1,6 +1,4 @@
 /**
- * Core domain model: Incident, Severity, Hypothesis, Plan, Action, ActionResult, AuditEntry. Immutable records, no framework logic.
- *
- * <p>Empty in the scaffold; populated by Slice 1 (Incident, Severity, Hypothesis) and Slice 2/3 (Plan, Action, ActionResult, AuditEntry) (see SPEC.md and PROGRESS.md).
+ * Core domain model: immutable records with validation constraints. No framework logic.
  */
 package com.sentinel.domain;

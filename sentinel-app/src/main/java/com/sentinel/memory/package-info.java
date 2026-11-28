@@ -1,6 +1,4 @@
 /**
- * Short-term per-incident memory and the long-term incident/postmortem store.
- *
- * <p>Empty in the scaffold; populated by Slice 2 (see SPEC.md and PROGRESS.md).
+ * Short-term memory (an incident's own checkpoints) and long-term memory (earlier incidents on the same service). Postmortems are searchable through the read-only runbook tool.
  */
 package com.sentinel.memory;

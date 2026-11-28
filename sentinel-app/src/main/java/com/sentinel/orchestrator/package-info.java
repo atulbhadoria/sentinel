@@ -1,6 +1,4 @@
 /**
- * State machine that drives an incident through the agent pipeline, checkpointing durable state so investigations survive restarts.
- *
- * <p>Empty in the scaffold; populated by Slice 2 (see SPEC.md and PROGRESS.md).
+ * The durable state machine that drives incidents through the agents, and incident persistence.
  */
 package com.sentinel.orchestrator;

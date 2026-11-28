@@ -1,6 +1,4 @@
 /**
- * Human approval gate (REST first; optional Slack). No state-changing action passes without an explicit approval record.
- *
- * <p>Empty in the scaffold; populated by Slice 2 (see SPEC.md and PROGRESS.md).
+ * The human approval gate and the incident API. Approving a plan is the only path that signs approval tokens for the action server.
  */
 package com.sentinel.approval;

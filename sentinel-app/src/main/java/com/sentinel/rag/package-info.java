@@ -1,6 +1,4 @@
 /**
- * Embedding, chunking and retrieval over runbooks and postmortems (pgvector).
- *
- * <p>Empty in the scaffold; populated by Slice 2 (see SPEC.md and PROGRESS.md).
+ * Retrieval runs in the mcp-readonly server (runbook and postmortem search over pgvector); the app reaches it through the searchRunbooks tool. Reserved for app-side retrieval if needed.
  */
 package com.sentinel.rag;

@@ -1,6 +1,4 @@
 /**
- * Structured-output schema validation, action allowlist enforcement, and prompt-injection defense for untrusted log and alert content.
- *
- * <p>Empty in the scaffold; populated by Slice 1 (output validation) and Slices 2-3 (see SPEC.md and PROGRESS.md).
+ * Structured-output validation and the action catalog (allowlist, parameter shapes, blast-radius limits, scope). Untrusted-data wrapping lives in sentinel-common.
  */
 package com.sentinel.guardrails;
