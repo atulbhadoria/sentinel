@@ -1,0 +1,44 @@
+name: Live LLM
+
+# Runs the small suite of tests that call a real model. Not on every push: it costs money.
+# Triggers: nightly, manually, or on a PR labelled "run-live".
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-live')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Check the API key is configured
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "::error::OPENAI_API_KEY secret is not set; live tests cannot run."
+            exit 1
+          fi
+      - name: Live tests
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: ./mvnw -B test -Dtest.groups=live -Dtest.excludedGroups=none -Dsurefire.failIfNoSpecifiedTests=false
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-test-reports
+          path: target/surefire-reports/
