@@ -4,8 +4,8 @@
 |---|---|---|
 | 0 | Scaffold: building skeleton, SPEC, CLAUDE, PROGRESS, README stub, empty packages, CI | Done ([#1](https://github.com/atulbhadoria/sentinel/pull/1)) |
 | 1 | Spine: DiagnosisAgent + stubbed metrics/logs tools -> structured Hypothesis | Done ([#2](https://github.com/atulbhadoria/sentinel/pull/2), fix [#3](https://github.com/atulbhadoria/sentinel/pull/3)) |
-| 2 | Intelligence: intake, RAG, memory, four-agent pipeline, orchestrator, MCP servers, approval gate | In review |
-| 3 | Hardening: executor, eval harness, tracing, cost routing, demo loop, adversarial tests | Not started |
+| 2 | Intelligence: intake, RAG, memory, four-agent pipeline, orchestrator, MCP servers, approval gate | Done ([#4](https://github.com/atulbhadoria/sentinel/pull/4)) |
+| 3 | Hardening: executor, eval harness, tracing, cost routing, demo loop, adversarial tests | In review |
 
 ## Decisions
 - Spring Boot 3.5 + Spring AI 1.1 (mature pairing). A move to Boot 4 / Spring AI 2.0 is a future migration.
@@ -14,6 +14,59 @@
 - MCP servers run as separate processes (multi-module build); the action server only acts on signed human approval.
 - Orchestrator: hand-rolled state machine with checkpoints in Postgres.
 - Embeddings: OpenAI text-embedding-3-small; tests use a deterministic fake.
+- Webhook: shared bearer token. Approvers: HTTP Basic users (Slack/SSO later). Approval tokens: signed
+  at approval time, 15-minute expiry, single use.
+- The full eval runs weekly, on demand or on `run-evals` (about $0.30 a run), not nightly.
+
+## Slice 3: production hardening
+Acceptance: the full demo loop runs end to end (induce fault, real alert, diagnose, plan, approve,
+execute, verify resolved), the eval table is generated, all tests pass, README and ARCHITECTURE.md complete.
+
+Built:
+- **Executor**: pre-flight (blast-radius budget, token expiry, dry-run of every step through the action
+  server), execution in order with single-use tokens, stop at first failure, cross-incident circuit
+  breaker, verification (resolved notice or metric under the alert's threshold), compensating plans
+  sent back to the approval gate, dry-run-only mode. Every transition audited.
+- **Demo loop**: `demo/faulty-service` (real metrics, a bad release that exhausts its DB pool,
+  token-protected admin endpoints), Prometheus with the `CheckoutHighLatency` rule, Alertmanager posting
+  with the webhook token, the read-only server in live telemetry mode, `scripts/demo.sh`.
+- **Security**: webhook bearer token (fails closed), 15-minute single-use approval tokens, target admin token.
+- **Cost and routing**: tokens and cost per model call, per incident and agent (V4 `llm_usage`, in the
+  incident API, Prometheus counters); agents name a model tier.
+- **Tracing**: a Micrometer observation per orchestrator step, with Spring AI's model and tool-call
+  observations nested; trace ids in logs; `/actuator/prometheus`.
+- **Eval harness**: 9 golden incidents (2 adversarial), scorer, LLM judge with 14 human labels,
+  per-case pass rate and variance over 3 runs, regression gates, Markdown results table,
+  record/replay so recorded evals run free in CI.
+- **Adversarial tests**: `AdversarialIT` (hijacked planner acting out of scope or scaling wildly), plus
+  the cases mapped in ARCHITECTURE.md.
+- **Docs**: README and ARCHITECTURE.md with the safety model, and failure modes and trade-offs.
+- **Tests**: 172 across modules (2 skipped without a key: the live eval and the replay of recordings).
+
+### Verified here (no LLM reachable from this sandbox)
+- Real fault, real Prometheus alert, Alertmanager delivery with the token, incident deduplicated.
+- Real execution and verification: an approved rollback went through the action server's dry-run and
+  token check to the faulty service, p99 dropped from 2.14s to 0.04s, and the incident was verified
+  RESOLVED from Prometheus.
+
+### Problems found by running the real stack
+- Live-mode wiring: one object backed two bean types; the read-only server could not start.
+- Spring AI returns MCP tool results as a JSON array of content blocks (without a type), so agents saw
+  escaped text and verification could not read metrics. Unwrapped in the read-only tool source.
+- Verification swallowed errors; it now reports why a check failed.
+- Runbook ingestion retried embeddings for minutes on the startup thread; now background, 2 retries.
+- Pricing keys with dots need bracket notation in YAML; dated model ids match the longest price prefix.
+- Planner and critic received tool-call timings, which broke replay; they now get conclusion and evidence only.
+
+### Needs the LLM key
+- The full demo loop with the real model: `demo-loop` job in the live-llm workflow (`run-live`).
+- The eval and its results table: eval workflow (`run-evals`). Its recordings can be committed to
+  `demo/datasets/golden/recordings` so `replayEval` runs on every push.
+
+### Known limitations
+- See ARCHITECTURE.md, section 7: single instance, tokens at rest for up to 15 minutes, metric-based
+  verification, compensation only for undoable actions, shared database user, configured prices,
+  cheap tier not yet on a cheaper model.
 
 ## Slice 2: intelligence
 Acceptance: a seeded alert flows through all four agents to a structured plan sitting at the
@@ -56,9 +109,8 @@ Built:
   the run. Budget exhaustion is now a soft stop: further calls are refused with "answer now", and
   the round limit stays the hard stop.
 
-### Open decisions (see the Slice 2 PR)
-- `POST /webhooks/alert` is unauthenticated so Alertmanager can post. Add a bearer token?
-- Approver accounts are configured users (HTTP Basic). SSO or Slack approval later?
+### Decisions taken after the Slice 2 PR
+- Webhook bearer token; HTTP Basic approvers; short-lived single-use approval tokens (done in Slice 3).
 
 ### Known limitations
 - One app instance: the in-flight guard is per process. Several instances would need a database lease.
