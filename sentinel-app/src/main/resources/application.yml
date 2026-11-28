@@ -58,8 +58,11 @@ sentinel:
   approval:
     # Required, no default: shared with mcp-actions, at least 32 bytes.
     secret: ${SENTINEL_APPROVAL_SECRET:}
-    token-ttl: 1h
+    # Short-lived: an approval must be executed soon after it is given. Cleared once its step runs.
+    token-ttl: 15m
   security:
+    # Alert sources (Alertmanager) send this as a bearer token. Required: blank rejects every alert.
+    webhook-token: ${SENTINEL_WEBHOOK_TOKEN:}
     # HTTP Basic users for the incident API. Approvers can decide on plans; viewers can only read.
     # A user with an empty password is skipped, so with nothing configured no one can approve.
     users:

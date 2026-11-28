@@ -213,7 +213,7 @@ class PipelineIT {
     private UUID fire(String alertName) throws Exception {
         String body = Files.readString(Path.of("../demo/datasets/alertmanager-checkout-latency.json"))
                 .replace("CheckoutHighLatency", alertName);
-        String response = mvc.perform(post("/webhooks/alert").contentType(MediaType.APPLICATION_JSON).content(body))
+        String response = mvc.perform(post("/webhooks/alert").header("Authorization", "Bearer test-webhook-token").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return UUID.fromString(mapper.readTree(response).at("/accepted/0/incidentId").asText());
     }

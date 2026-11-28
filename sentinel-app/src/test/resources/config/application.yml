@@ -3,6 +3,7 @@ sentinel:
   approval:
     secret: test-approval-secret-test-approval-secret
   security:
+    webhook-token: test-webhook-token
     users:
       - username: alice
         password: alice-password

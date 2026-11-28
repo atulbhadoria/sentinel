@@ -17,11 +17,12 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
 /**
  * Who may do what over HTTP. Deciding on a plan needs an authenticated APPROVER; the approver's
- * identity comes from authentication, never from the request body. Alert intake is open so
- * Alertmanager can post to it (see PROGRESS.md: open decision).
+ * identity comes from authentication, never from the request body. Alert sources authenticate
+ * with a shared bearer token.
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
@@ -31,16 +32,20 @@ public class SecurityConfig {
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, SecurityProperties properties) throws Exception {
+        if (properties.webhookToken() == null || properties.webhookToken().isBlank()) {
+            log.warn("no webhook token configured (set SENTINEL_WEBHOOK_TOKEN): every alert will be rejected");
+        }
         return http
                 .csrf(csrf -> csrf.disable()) // stateless API with HTTP Basic: no cookies, so no CSRF exposure
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/webhooks/alert").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/webhooks/alert").hasRole(WebhookTokenFilter.ROLE)
                         .requestMatchers(HttpMethod.POST, "/api/incidents/*/approval").hasRole(APPROVER)
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole(APPROVER, VIEWER)
                         .anyRequest().denyAll())
+                .addFilterBefore(new WebhookTokenFilter(properties.webhookToken()), BasicAuthenticationFilter.class)
                 .httpBasic(Customizer.withDefaults())
                 .build();
     }
