@@ -23,7 +23,7 @@ public class MetricsTool {
         this.mapper = mapper;
     }
 
-    @Tool(name = "queryMetrics", description = """
+    @Tool(name = "queryMetrics", resultConverter = PlainTextResultConverter.class, description = """
             Read-only. Returns time-series samples (oldest first) of one metric for one service \
             over a recent window. Returns an empty list if the metric is unknown.""")
     public String queryMetrics(
