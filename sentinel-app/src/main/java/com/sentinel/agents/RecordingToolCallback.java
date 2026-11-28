@@ -6,7 +6,7 @@ import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.execution.ToolExecutionException;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 
-/** Decorates a tool so every call is budget-checked and recorded, whether it succeeds or fails. */
+/** Decorates a tool so every call is budget-checked and recorded, whether it runs, fails or is refused. */
 final class RecordingToolCallback implements ToolCallback {
 
     private final ToolCallback delegate;
@@ -35,7 +35,14 @@ final class RecordingToolCallback implements ToolCallback {
     @Override
     public String call(String toolInput, ToolContext toolContext) {
         String name = getToolDefinition().name();
-        recorder.beginCall(name);
+        if (!recorder.tryBeginCall()) {
+            // Not an error that stops the run: the model is told to conclude with what it has.
+            // The round limit in AgentLoop remains the hard stop.
+            String refusal = "Tool-call budget of " + recorder.maxCalls()
+                    + " is exhausted; this call was not run. Give your final answer now with the evidence you have.";
+            recorder.record(name, toolInput, refusal, false, 0);
+            return refusal;
+        }
         long start = System.nanoTime();
         try {
             String result = toolContext == null ? delegate.call(toolInput) : delegate.call(toolInput, toolContext);

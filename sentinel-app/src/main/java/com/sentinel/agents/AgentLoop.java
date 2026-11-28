@@ -48,18 +48,14 @@ public class AgentLoop {
 
         ChatResponse response = chatModel.call(prompt);
         int rounds = 0;
-        try {
-            while (response != null && response.hasToolCalls()) {
-                if (++rounds > settings.maxRounds()) {
-                    throw new AgentException("model kept requesting tools after " + settings.maxRounds() + " rounds");
-                }
-                requireAllowedTools(response, allowed);
-                ToolExecutionResult result = toolCallingManager.executeToolCalls(prompt, response);
-                prompt = new Prompt(result.conversationHistory(), options);
-                response = chatModel.call(prompt);
+        while (response != null && response.hasToolCalls()) {
+            if (++rounds > settings.maxRounds()) {
+                throw new AgentException("model kept requesting tools after " + settings.maxRounds() + " rounds");
             }
-        } catch (ToolCallRecorder.ToolBudgetExceededException e) {
-            throw new AgentException(e.getMessage());
+            requireAllowedTools(response, allowed);
+            ToolExecutionResult result = toolCallingManager.executeToolCalls(prompt, response);
+            prompt = new Prompt(result.conversationHistory(), options);
+            response = chatModel.call(prompt);
         }
         return new Result(finalText(response), recorder.calls(), rounds);
     }

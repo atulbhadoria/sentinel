@@ -256,16 +256,21 @@ class DiagnosisAgentTest {
     }
 
     @Test
-    void enforcesTheToolCallBudgetAcrossParallelCalls() {
+    void callsBeyondTheBudgetAreRefusedAndTheModelIsToldToConclude() {
         when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(List.of(new Generation(
                 AssistantMessage.builder().content("").toolCalls(List.of(
                         new AssistantMessage.ToolCall("a", "function", "queryMetrics", METRICS_ARGS),
                         new AssistantMessage.ToolCall("b", "function", "fetchLogs", LOGS_ARGS),
-                        new AssistantMessage.ToolCall("c", "function", "queryMetrics", METRICS_ARGS))).build()))));
+                        new AssistantMessage.ToolCall("c", "function", "queryMetrics", METRICS_ARGS))).build()))),
+                answer(GOOD_ANSWER));
 
-        assertThatThrownBy(() -> agent(2, 6).diagnose(incident()))
-                .isInstanceOf(AgentException.class)
-                .hasMessageContaining("budget of 2");
+        Hypothesis h = agent(2, 6).diagnose(incident());
+
+        assertThat(h.toolCalls()).hasSize(3);
+        assertThat(h.toolCalls().get(2).succeeded()).isFalse();
+        assertThat(h.toolCalls().get(2).resultSummary()).contains("budget of 2 is exhausted");
+        String shown = ((ToolResponseMessage) prompts(2).get(1).getInstructions().get(3)).getResponses().get(2).responseData();
+        assertThat(shown).contains("Give your final answer now");
     }
 
     @Test
