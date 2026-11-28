@@ -2,10 +2,8 @@ package com.sentinel.mcp.readonly.live;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sentinel.mcp.readonly.deployments.Deployment;
-import com.sentinel.mcp.readonly.deployments.DeploymentHistory;
 import com.sentinel.mcp.readonly.telemetry.LogLevel;
 import com.sentinel.mcp.readonly.telemetry.LogLine;
-import com.sentinel.mcp.readonly.telemetry.LogSource;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,8 +12,11 @@ import java.util.List;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
-/** Logs and deployment history from each service's read-only {@code /ops} endpoints. GET only. */
-public class OpsEndpoints implements LogSource, DeploymentHistory {
+/**
+ * Logs and deployment history from each service's read-only {@code /ops} endpoints. GET only.
+ * Exposed as a LogSource and a DeploymentHistory through method references, so each bean has one type.
+ */
+public class OpsEndpoints {
 
     private final RestClient http;
     private final TelemetryProperties properties;
@@ -25,7 +26,6 @@ public class OpsEndpoints implements LogSource, DeploymentHistory {
         this.properties = properties;
     }
 
-    @Override
     public List<LogLine> fetch(String service, LogLevel minLevel, Duration window, int limit) {
         URI base = base(service);
         if (base == null) {
@@ -42,7 +42,6 @@ public class OpsEndpoints implements LogSource, DeploymentHistory {
         return lines;
     }
 
-    @Override
     public List<Deployment> recent(String service, int limit) {
         URI base = base(service);
         if (base == null) {

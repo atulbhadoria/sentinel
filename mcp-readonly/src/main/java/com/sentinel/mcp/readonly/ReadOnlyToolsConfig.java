@@ -65,14 +65,14 @@ public class ReadOnlyToolsConfig {
 
     @Bean
     LogSource logSource(TelemetryProperties telemetry, StubTelemetry stub, RestClient telemetryHttp, Clock clock) {
-        return telemetry.live() ? new OpsEndpoints(telemetryHttp, telemetry) : new StubLogSource(stub, clock);
+        return telemetry.live() ? new OpsEndpoints(telemetryHttp, telemetry)::fetch : new StubLogSource(stub, clock);
     }
 
     @Bean
     DeploymentHistory deploymentHistory(TelemetryProperties telemetry, RestClient telemetryHttp,
             @Value("${sentinel.stubs.deployments:classpath:stubs/deployments.json}") Resource fixture,
             ObjectMapper mapper, Clock clock) {
-        return telemetry.live() ? new OpsEndpoints(telemetryHttp, telemetry)
+        return telemetry.live() ? new OpsEndpoints(telemetryHttp, telemetry)::recent
                 : StubDeploymentHistory.load(fixture, mapper, clock);
     }
 
@@ -93,7 +93,8 @@ public class ReadOnlyToolsConfig {
     @Bean
     @ConditionalOnProperty(name = "sentinel.rag.ingest-on-startup", havingValue = "true", matchIfMissing = true)
     ApplicationRunner ingestRunbooks(RunbookIngestor ingestor, @Value("${sentinel.rag.runbooks-dir:../demo/runbooks}") String dir) {
-        return args -> {
+        // In the background: the tools serve requests while runbooks are embedded.
+        return args -> Thread.ofVirtual().name("runbook-ingestion").start(() -> {
             try {
                 ingestor.ingest(Path.of(dir));
             } catch (RuntimeException e) {
@@ -102,6 +103,6 @@ public class ReadOnlyToolsConfig {
                 LoggerFactory.getLogger(ReadOnlyToolsConfig.class)
                         .error("runbook ingestion failed; runbook search will be unavailable: {}", e.getMessage());
             }
-        };
+        });
     }
 }

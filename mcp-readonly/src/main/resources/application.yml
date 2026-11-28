@@ -27,6 +27,9 @@ spring:
         speech: none
         transcription: none
       moderation: none
+    retry:
+      # Fail fast: a missing or unreachable embedding provider should not stall the server.
+      max-attempts: 2
     openai:
       api-key: ${OPENAI_API_KEY:not-configured}
       embedding:
