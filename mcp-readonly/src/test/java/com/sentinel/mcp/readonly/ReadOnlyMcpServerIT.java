@@ -123,12 +123,12 @@ class ReadOnlyMcpServerIT {
 
     @Test
     void ingestionIsIdempotent() {
-        Integer before = jdbc.queryForObject("select count(*) from runbook_chunks", Integer.class);
+        Integer before = jdbc.queryForObject("select count(*) from rag.runbook_chunks", Integer.class);
 
         int stored = ingestor.ingest(Path.of("../demo/runbooks"));
 
         assertThat(stored).isEqualTo(before);
-        assertThat(jdbc.queryForObject("select count(*) from runbook_chunks", Integer.class)).isEqualTo(before);
+        assertThat(jdbc.queryForObject("select count(*) from rag.runbook_chunks", Integer.class)).isEqualTo(before);
     }
 
     private String call(String tool, Map<String, Object> args) {

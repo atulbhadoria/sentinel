@@ -15,6 +15,7 @@ import com.sentinel.mcp.readonly.tools.MetricsTool;
 import com.sentinel.mcp.readonly.tools.RunbookSearchTool;
 import java.nio.file.Path;
 import java.time.Clock;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -74,6 +75,15 @@ public class ReadOnlyToolsConfig {
     @Bean
     @ConditionalOnProperty(name = "sentinel.rag.ingest-on-startup", havingValue = "true", matchIfMissing = true)
     ApplicationRunner ingestRunbooks(RunbookIngestor ingestor, @Value("${sentinel.rag.runbooks-dir:../demo/runbooks}") String dir) {
-        return args -> ingestor.ingest(Path.of(dir));
+        return args -> {
+            try {
+                ingestor.ingest(Path.of(dir));
+            } catch (RuntimeException e) {
+                // Embeddings unavailable (no key, provider down): the other tools still work;
+                // searchRunbooks returns errors until ingestion succeeds on a later start.
+                LoggerFactory.getLogger(ReadOnlyToolsConfig.class)
+                        .error("runbook ingestion failed; runbook search will be unavailable: {}", e.getMessage());
+            }
+        };
     }
 }

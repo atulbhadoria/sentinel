@@ -35,6 +35,8 @@ spring:
     vectorstore:
       pgvector:
         initialize-schema: true
+        # Its own schema, separate from sentinel-app's Flyway-managed "sentinel" schema.
+        schema-name: rag
         table-name: runbook_chunks
         dimensions: 1536
         index-type: HNSW

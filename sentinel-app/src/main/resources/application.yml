@@ -5,6 +5,12 @@ spring:
     url: ${SENTINEL_DB_URL:jdbc:postgresql://localhost:5432/sentinel}
     username: ${SENTINEL_DB_USER:sentinel}
     password: ${SENTINEL_DB_PASSWORD:sentinel}
+    hikari:
+      # The app owns the "sentinel" schema; mcp-readonly keeps its vectors in "rag".
+      schema: sentinel
+  flyway:
+    schemas: sentinel
+    default-schema: sentinel
   mvc:
     problemdetails:
       enabled: true
