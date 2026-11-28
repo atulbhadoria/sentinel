@@ -31,6 +31,7 @@ public class McpReadOnlyToolSource implements ReadOnlyToolSource {
                 .getToolCallbacks();
         List<ToolCallback> allowed = Arrays.stream(advertised)
                 .filter(t -> ReadOnlyTools.NAMES.contains(t.getToolDefinition().name()))
+                .<ToolCallback>map(McpTextResult::new)
                 .toList();
         if (allowed.size() != advertised.length) {
             log.warn("ignoring tools outside the read-only allowlist: {}", Arrays.stream(advertised)

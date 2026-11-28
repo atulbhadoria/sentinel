@@ -17,6 +17,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class Verification {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(Verification.class);
+
     /** Outcome of one check. {@code evidence} says why. */
     public record Check(boolean resolved, String evidence) {
     }
@@ -45,7 +47,13 @@ public class Verification {
         } catch (NumberFormatException e) {
             return new Check(false, "threshold label is not a number: " + threshold);
         }
-        Optional<Double> latest = latestValue(incident);
+        Optional<Double> latest;
+        try {
+            latest = latestValue(incident);
+        } catch (RuntimeException e) {
+            log.warn("metric check for incident {} failed", incident.id(), e);
+            return new Check(false, "metric query failed: " + e.getMessage());
+        }
         if (latest.isEmpty()) {
             return new Check(false, "no recent samples of " + incident.canonical().metric());
         }
@@ -55,20 +63,26 @@ public class Verification {
 
     private Optional<Double> latestValue(Incident incident) {
         ToolCallback queryMetrics = tools.tools().stream()
-                .filter(t -> "queryMetrics".equals(t.getToolDefinition().name())).findFirst().orElse(null);
-        if (queryMetrics == null) {
-            return Optional.empty();
-        }
+                .filter(t -> "queryMetrics".equals(t.getToolDefinition().name())).findFirst()
+                .orElseThrow(() -> new IllegalStateException("queryMetrics tool is not available"));
+        String out;
         try {
-            String args = mapper.writeValueAsString(java.util.Map.of("service", incident.canonical().service(),
-                    "metric", incident.canonical().metric(), "window", "2m"));
-            String out = queryMetrics.call(args);
-            String json = out.substring(out.indexOf('\n') + 1, out.lastIndexOf('\n'));
-            JsonNode samples = mapper.readTree(json).path("samples");
-            return samples.isEmpty() ? Optional.empty()
-                    : Optional.of(samples.get(samples.size() - 1).path("value").asDouble());
-        } catch (Exception e) {
-            return Optional.empty();
+            out = queryMetrics.call(mapper.writeValueAsString(java.util.Map.of("service", incident.canonical().service(),
+                    "metric", incident.canonical().metric(), "window", "2m")));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
         }
+        int start = out.indexOf('\n');
+        int end = out.lastIndexOf('\n');
+        if (start < 0 || end <= start) {
+            throw new IllegalStateException("unexpected queryMetrics output: " + out.substring(0, Math.min(200, out.length())));
+        }
+        JsonNode samples;
+        try {
+            samples = mapper.readTree(out.substring(start + 1, end)).path("samples");
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException("queryMetrics output is not JSON: " + e.getOriginalMessage());
+        }
+        return samples.isEmpty() ? Optional.empty() : Optional.of(samples.get(samples.size() - 1).path("value").asDouble());
     }
 }
