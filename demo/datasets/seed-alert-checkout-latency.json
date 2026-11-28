@@ -1,0 +1,12 @@
+{
+  "alertName": "CheckoutHighLatency",
+  "service": "checkout",
+  "metric": "http_request_duration_p99_seconds",
+  "summary": "checkout p99 latency above 2s for 5 minutes",
+  "labels": {
+    "severity": "critical",
+    "team": "payments-platform",
+    "env": "demo"
+  },
+  "startsAt": null
+}
