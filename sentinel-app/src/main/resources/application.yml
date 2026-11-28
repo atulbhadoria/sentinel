@@ -74,9 +74,10 @@ sentinel:
     retry-delay: 10s
     max-revisions: 1
   agents:
-    # Cheap, fast model for classification; stronger model for investigation and planning.
+    # Per-agent models. gpt-4.1-nano was retired (live run, 2026-11-28); a verified cheaper triage
+    # model is chosen with cost routing in Slice 3.
     triage:
-      model: ${SENTINEL_TRIAGE_MODEL:gpt-4.1-nano}
+      model: ${SENTINEL_TRIAGE_MODEL:gpt-4.1-mini}
       temperature: 0.0
       max-tool-calls: 0
       max-rounds: 0

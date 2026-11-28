@@ -48,6 +48,14 @@ Built:
 - Runbook ingestion and `searchRunbooks` in the composed stack (embeddings). Without a key, incidents
   are escalated to a human after retries; the smoke test passes either way.
 
+### Live run findings
+- First live run of this slice: `gpt-4.1-nano` (triage) is retired (404). Triage now uses
+  `gpt-4.1-mini`; the orchestrator escalated correctly after 3 attempts, and now escalates at once
+  on permanent provider errors (unknown model, bad key) instead of retrying.
+- With four tools, the real model used up the diagnosis tool budget in parallel calls, which aborted
+  the run. Budget exhaustion is now a soft stop: further calls are refused with "answer now", and
+  the round limit stays the hard stop.
+
 ### Open decisions (see the Slice 2 PR)
 - `POST /webhooks/alert` is unauthenticated so Alertmanager can post. Add a bearer token?
 - Approver accounts are configured users (HTTP Basic). SSO or Slack approval later?
