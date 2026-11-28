@@ -31,7 +31,7 @@ public class CriticAgent {
     public Critique review(IncidentContext context) {
         StringBuilder user = new StringBuilder("Review this remediation plan.\n\n")
                 .append(inputs.alert(context.incident())).append("\n\n")
-                .append(inputs.section("hypothesis", context.hypothesis())).append("\n\n");
+                .append(inputs.hypothesis(context.hypothesis())).append("\n\n");
         if (context.triage() != null) {
             user.append(inputs.section("triage", context.triage())).append("\n\n");
         }

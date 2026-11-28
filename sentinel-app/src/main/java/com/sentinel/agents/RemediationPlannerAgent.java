@@ -52,7 +52,7 @@ public class RemediationPlannerAgent {
         StringBuilder user = new StringBuilder("Plan the remediation for this incident. Its service is \"")
                 .append(context.incident().canonical().service()).append("\".\n\n")
                 .append(inputs.alert(context.incident())).append("\n\n")
-                .append(inputs.section("hypothesis", context.hypothesis()));
+                .append(inputs.hypothesis(context.hypothesis()));
         if (context.triage() != null) {
             user.append("\n\n").append(inputs.section("triage", context.triage()));
         }
