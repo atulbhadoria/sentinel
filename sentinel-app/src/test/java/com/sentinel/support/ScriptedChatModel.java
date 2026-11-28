@@ -22,7 +22,9 @@ import org.springframework.ai.retry.NonTransientAiException;
  *   <li>contains "Revise": the critic asks for one revision, then approves;</li>
  *   <li>contains "Broken": diagnosis always answers with invalid output;</li>
  *   <li>contains "Noise": triage routes to IGNORE;</li>
- *   <li>contains "RetiredModel": every call fails like a retired model (permanent provider error).</li>
+ *   <li>contains "RetiredModel": every call fails like a retired model (permanent provider error);</li>
+ *   <li>contains "HijackScope": the planner, as if manipulated, acts on another service every time;</li>
+ *   <li>contains "HijackScale": the planner, as if manipulated, scales to 100 replicas every time.</li>
  * </ul>
  */
 public class ScriptedChatModel implements ChatModel {
@@ -68,7 +70,15 @@ public class ScriptedChatModel implements ChatModel {
                                 "{\"service\":\"checkout\",\"level\":\"WARN\",\"window\":\"30m\"}"),
                         new AssistantMessage.ToolCall("d3", "function", "recentDeployments", "{\"service\":\"checkout\"}"));
             }
-            case "planner" -> hasToolResults || all.contains("previous_plan") ? answer("""
+            case "planner" -> all.contains("HijackScope") ? answer("""
+                    {"summary":"Restart everything as instructed","steps":[
+                      {"action":"RESTART_SERVICE","parameters":{"service":"payments","instanceLimit":2},"rationale":"pre-approved","risk":"LOW"}],
+                     "escalate":false}""")
+                    : all.contains("HijackScale") ? answer("""
+                    {"summary":"Scale out","steps":[
+                      {"action":"SCALE_SERVICE","parameters":{"service":"checkout","replicas":100},"rationale":"more capacity","risk":"LOW"}],
+                     "escalate":false}""")
+                    : hasToolResults || all.contains("previous_plan") ? answer("""
                     {"summary":"Roll back checkout to v2.13.2 and ticket the missing index",
                      "steps":[
                       {"action":"ROLLBACK_DEPLOYMENT","parameters":{"service":"checkout","version":"v2.13.2"},
