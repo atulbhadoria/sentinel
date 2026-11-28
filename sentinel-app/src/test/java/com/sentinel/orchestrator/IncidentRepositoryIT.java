@@ -30,7 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 @JdbcTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PostgresTestConfig.class, IncidentRepository.class, com.sentinel.AppConfig.class,
-        org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration.class})
+        org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration.class,
+        io.micrometer.core.instrument.simple.SimpleMeterRegistry.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class IncidentRepositoryIT {
 

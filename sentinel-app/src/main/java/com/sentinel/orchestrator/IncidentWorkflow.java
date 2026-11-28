@@ -18,6 +18,9 @@ import com.sentinel.domain.Verdict;
 import com.sentinel.executor.ExecutorProperties;
 import com.sentinel.executor.PlanExecutor;
 import com.sentinel.intake.IncidentQueue;
+import com.sentinel.llm.UsageRecorder;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import com.sentinel.memory.IncidentContext;
 import com.sentinel.memory.IncidentHistory;
 import com.sentinel.memory.PastIncident;
@@ -67,6 +70,8 @@ public class IncidentWorkflow {
     private final RemediationPlannerAgent plannerAgent;
     private final CriticAgent criticAgent;
     private final PlanExecutor executor;
+    private final UsageRecorder usage;
+    private final ObservationRegistry observations;
     private final ExecutorProperties executorProperties;
     private final AuditLog audit;
     private final TransactionTemplate tx;
@@ -83,7 +88,8 @@ public class IncidentWorkflow {
 
     public IncidentWorkflow(IncidentRepository incidents, IncidentHistory history, TriageAgent triageAgent,
                             DiagnosisAgent diagnosisAgent, RemediationPlannerAgent plannerAgent, CriticAgent criticAgent,
-                            PlanExecutor executor, ExecutorProperties executorProperties, AuditLog audit, TransactionTemplate tx, IncidentQueue queue,
+                            PlanExecutor executor, ExecutorProperties executorProperties, UsageRecorder usage,
+                            ObservationRegistry observations, AuditLog audit, TransactionTemplate tx, IncidentQueue queue,
                             OrchestratorProperties properties, ObjectMapper mapper, Clock clock) {
         this.incidents = incidents;
         this.history = history;
@@ -92,6 +98,8 @@ public class IncidentWorkflow {
         this.plannerAgent = plannerAgent;
         this.criticAgent = criticAgent;
         this.executor = executor;
+        this.usage = usage;
+        this.observations = observations;
         this.executorProperties = executorProperties;
         this.audit = audit;
         this.tx = tx;
@@ -120,6 +128,14 @@ public class IncidentWorkflow {
 
     /** Runs the step for the incident's status. Returns true if the incident advanced. */
     boolean runStep(Incident incident) {
+        // One observation (trace span and timer) per step; model and tool calls nest inside it.
+        return Observation.createNotStarted("sentinel.incident.step", observations)
+                .lowCardinalityKeyValue("step", incident.status().name().toLowerCase(java.util.Locale.ROOT))
+                .highCardinalityKeyValue("incident.id", incident.id().toString())
+                .observe(() -> usage.forIncident(incident.id(), () -> runStepUnobserved(incident)));
+    }
+
+    private boolean runStepUnobserved(Incident incident) {
         try {
             return switch (incident.status()) {
                 case RECEIVED -> triage(incident);

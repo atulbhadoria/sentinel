@@ -31,6 +31,6 @@ public class TriageAgent {
                 + (history.isEmpty() ? "No earlier incidents on this service in the last 90 days."
                         : "Earlier incidents on this service:\n" + inputs.section("history", history))
                 + "\n\n" + output.format();
-        return output.parse(loop.run(systemPrompt, List.of(user), List.of(), settings).text());
+        return output.parse(loop.run(NAME, systemPrompt, List.of(user), List.of(), settings).text());
     }
 }

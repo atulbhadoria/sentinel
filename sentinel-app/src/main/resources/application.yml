@@ -52,7 +52,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  tracing:
+    sampling:
+      probability: 1.0
   endpoint:
     health:
       show-details: always
@@ -89,26 +92,36 @@ sentinel:
     max-attempts: 3
     retry-delay: 10s
     max-revisions: 1
+  llm:
+    # Model routing: agents name a tier, the tier names a model. Change models here.
+    # gpt-4.1-nano (the first choice for "cheap") is retired; both tiers use gpt-4.1-mini until a
+    # cheaper model is verified with the live tests.
+    models:
+      cheap: ${SENTINEL_CHEAP_MODEL:gpt-4.1-mini}
+      strong: ${SENTINEL_STRONG_MODEL:gpt-4.1-mini}
+    # USD per million tokens. Check against the provider's current price list before relying on cost figures.
+    # Keys are bracketed because model ids contain dots.
+    pricing:
+      "[gpt-4.1-mini]": { input-per-million: 0.40, output-per-million: 1.60 }
+      "[gpt-4.1]": { input-per-million: 2.00, output-per-million: 8.00 }
   agents:
-    # Per-agent models. gpt-4.1-nano was retired (live run, 2026-11-28); a verified cheaper triage
-    # model is chosen with cost routing in Slice 3.
     triage:
-      model: ${SENTINEL_TRIAGE_MODEL:gpt-4.1-mini}
+      model: cheap
       temperature: 0.0
       max-tool-calls: 0
       max-rounds: 0
     diagnosis:
-      model: ${SENTINEL_DIAGNOSIS_MODEL:gpt-4.1-mini}
+      model: strong
       temperature: 0.0
       max-tool-calls: 10
       max-rounds: 6
     planner:
-      model: ${SENTINEL_PLANNER_MODEL:gpt-4.1-mini}
+      model: strong
       temperature: 0.0
       max-tool-calls: 3
       max-rounds: 3
     critic:
-      model: ${SENTINEL_CRITIC_MODEL:gpt-4.1-mini}
+      model: strong
       temperature: 0.0
       max-tool-calls: 0
       max-rounds: 0

@@ -68,14 +68,14 @@ public class RemediationPlannerAgent {
         List<String> messages = new ArrayList<>(List.of(user.toString()));
         String service = context.incident().canonical().service();
 
-        Plan plan = toPlan(output.parse(loop.run(systemPrompt, messages, tools, settings).text()), revision);
+        Plan plan = toPlan(output.parse(loop.run(NAME, systemPrompt, messages, tools, settings).text()), revision);
         List<String> violations = catalog.violations(plan, service);
         if (violations.isEmpty()) {
             return plan;
         }
         messages.add("Your previous answer was:\n" + json(plan) + "\n\nSentinel rejected it:\n- "
                 + String.join("\n- ", violations) + "\n\nReturn a corrected plan in the same JSON format.");
-        Plan repaired = toPlan(output.parse(loop.run(systemPrompt, messages, tools, settings).text()), revision);
+        Plan repaired = toPlan(output.parse(loop.run(NAME, systemPrompt, messages, tools, settings).text()), revision);
         List<String> stillWrong = catalog.violations(repaired, service);
         if (!stillWrong.isEmpty()) {
             throw new InvalidAgentOutputException("plan failed the action catalog after one repair: " + stillWrong);

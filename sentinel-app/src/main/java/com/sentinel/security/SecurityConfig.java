@@ -40,7 +40,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable()) // stateless API with HTTP Basic: no cookies, so no CSRF exposure
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                         .requestMatchers(HttpMethod.POST, "/webhooks/alert").hasRole(WebhookTokenFilter.ROLE)
                         .requestMatchers(HttpMethod.POST, "/api/incidents/*/approval").hasRole(APPROVER)
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole(APPROVER, VIEWER)

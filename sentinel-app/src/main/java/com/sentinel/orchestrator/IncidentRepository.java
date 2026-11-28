@@ -8,6 +8,7 @@ import com.sentinel.domain.Incident;
 import com.sentinel.domain.IncidentStatus;
 import com.sentinel.domain.Severity;
 import com.sentinel.domain.TimelineEvent;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -37,8 +38,10 @@ public class IncidentRepository {
     private final JdbcClient jdbc;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final MeterRegistry meters;
 
-    public IncidentRepository(JdbcClient jdbc, ObjectMapper mapper, Clock clock) {
+    public IncidentRepository(JdbcClient jdbc, ObjectMapper mapper, Clock clock, MeterRegistry meters) {
+        this.meters = meters;
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.clock = clock;
@@ -108,7 +111,11 @@ public class IncidentRepository {
         if (checkpoint != null) {
             spec = spec.param("value", json(value));
         }
-        return spec.update() == 1;
+        boolean advanced = spec.update() == 1;
+        if (advanced && to.isTerminal()) {
+            meters.counter("sentinel_incidents_closed", "status", to.name()).increment();
+        }
+        return advanced;
     }
 
     public void setSeverity(UUID id, Severity severity) {

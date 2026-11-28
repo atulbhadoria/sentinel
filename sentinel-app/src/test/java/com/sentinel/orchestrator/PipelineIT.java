@@ -93,6 +93,14 @@ class PipelineIT {
         assertThat(jdbc.sql("select actor from audit_log where incident_id = :id order by at").param("id", id)
                 .query(String.class).list())
                 .containsSubsequence("intake", "TriageAgent", "DiagnosisAgent", "RemediationPlannerAgent", "CriticAgent");
+
+        // Every model call is costed and attributed: triage 1, diagnosis 2, planner 2, critic 1.
+        JsonNode cost = incident.get("cost");
+        assertThat(cost.get("calls").asInt()).isEqualTo(6);
+        assertThat(cost.get("promptTokens").asLong()).isEqualTo(6000);
+        assertThat(cost.get("costUsd").asDouble()).isEqualTo(6 * (1000 * 0.40 + 200 * 1.60) / 1_000_000, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(cost.get("byAgent").findValuesAsText("agent"))
+                .containsExactly("TriageAgent", "DiagnosisAgent", "RemediationPlannerAgent", "CriticAgent");
     }
 
     @Test

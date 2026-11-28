@@ -37,7 +37,7 @@ public class CriticAgent {
         }
         user.append(inputs.section("plan", context.plan())).append("\n\n").append(output.format());
 
-        Critique critique = output.parse(loop.run(systemPrompt, List.of(user.toString()), List.of(), settings).text());
+        Critique critique = output.parse(loop.run(NAME, systemPrompt, List.of(user.toString()), List.of(), settings).text());
         if (critique.verdict() == Verdict.REVISE && critique.requiredChanges().isEmpty()) {
             throw new InvalidAgentOutputException("a REVISE verdict must list the required changes");
         }
