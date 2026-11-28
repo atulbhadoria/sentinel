@@ -184,7 +184,10 @@ public class DiagnosisAgent {
         if (succeeded.isEmpty()) {
             throw new InvalidAgentOutputException("diagnosis gathered no evidence: no tool call succeeded");
         }
-        List<String> unbacked = hypothesis.evidence().stream()
+        List<Evidence> evidence = hypothesis.evidence().stream()
+                .map(e -> new Evidence(canonicalToolName(e.tool(), succeeded), e.observation(), e.reference()))
+                .toList();
+        List<String> unbacked = evidence.stream()
                 .map(Evidence::tool)
                 .filter(tool -> !succeeded.contains(tool))
                 .distinct()
@@ -193,7 +196,21 @@ public class DiagnosisAgent {
             throw new InvalidAgentOutputException(
                     "evidence cites tools that were not successfully called: " + unbacked);
         }
-        return hypothesis;
+        return new Hypothesis(hypothesis.rootCause(), hypothesis.confidence(), evidence, hypothesis.toolCalls());
+    }
+
+    /**
+     * Strips a provider namespace such as OpenAI's {@code functions.} from a cited tool name, but
+     * only when the remainder is a tool that actually ran. Anything else is returned unchanged and
+     * then rejected, so this relaxes the format and never the rule.
+     */
+    static String canonicalToolName(String cited, Set<String> succeeded) {
+        String name = cited.trim();
+        int dot = name.lastIndexOf('.');
+        if (!succeeded.contains(name) && dot >= 0 && succeeded.contains(name.substring(dot + 1))) {
+            return name.substring(dot + 1);
+        }
+        return name;
     }
 
     List<String> toolNames() {

@@ -184,6 +184,40 @@ class DiagnosisAgentTest {
     }
 
     @Test
+    void acceptsProviderNamespacedToolNamesInEvidenceAndStoresTheCanonicalName() {
+        // Seen live: OpenAI models cite tools as "functions.<name>".
+        when(chatModel.call(any(Prompt.class))).thenReturn(
+                toolCall("c1", "queryMetrics", METRICS_ARGS),
+                toolCall("c2", "fetchLogs", LOGS_ARGS),
+                answer(GOOD_ANSWER.replace("\"queryMetrics\"", "\"functions.queryMetrics\"")
+                        .replace("\"fetchLogs\"", "\"functions.fetchLogs\"")));
+
+        Hypothesis h = agent().diagnose(incident());
+
+        assertThat(h.evidence()).extracting(com.sentinel.domain.Evidence::tool).containsExactly("queryMetrics", "fetchLogs");
+    }
+
+    @Test
+    void namespacedNamesStillHaveToMatchAToolThatRan() {
+        when(chatModel.call(any(Prompt.class))).thenReturn(
+                toolCall("c1", "queryMetrics", METRICS_ARGS),
+                answer(GOOD_ANSWER.replace("\"fetchLogs\"", "\"functions.fetchLogs\"")));
+
+        assertThatThrownBy(() -> agent().diagnose(incident()))
+                .isInstanceOf(InvalidAgentOutputException.class)
+                .hasMessageContaining("[functions.fetchLogs]");
+    }
+
+    @Test
+    void canonicalToolNameOnlyStripsANamespaceWhenTheRemainderRan() {
+        java.util.Set<String> ran = java.util.Set.of("queryMetrics");
+        assertThat(DiagnosisAgent.canonicalToolName("functions.queryMetrics", ran)).isEqualTo("queryMetrics");
+        assertThat(DiagnosisAgent.canonicalToolName(" queryMetrics ", ran)).isEqualTo("queryMetrics");
+        assertThat(DiagnosisAgent.canonicalToolName("functions.restartService", ran)).isEqualTo("functions.restartService");
+        assertThat(DiagnosisAgent.canonicalToolName("fetchLogs", ran)).isEqualTo("fetchLogs");
+    }
+
+    @Test
     void rejectsAHypothesisFormedWithoutCallingAnyTool() {
         when(chatModel.call(any(Prompt.class))).thenReturn(answer(GOOD_ANSWER));
 

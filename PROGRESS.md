@@ -27,6 +27,9 @@ Built:
 - `DiagnosisAgentLiveTest`: runs the real model on the seeded incident. Runs nightly, on demand, or on PRs labelled `run-live`, using the `OPENAI_API_KEY` secret.
 - Calling `POST /api/dev/diagnose` for a real diagnosis. Without a key the endpoint returns 503 `llm-unavailable`.
 
+### Live run findings
+- First live run (gpt-4.1-mini, temperature 0): key, model and tool loop worked; both tools called successfully. It failed the evidence guardrail because OpenAI cited tools as `functions.queryMetrics`. Fixed by accepting a namespace prefix only when the remainder is a tool that ran, and by naming the exact tool strings in the prompt.
+
 ### Known limitations (by design for this slice)
 - Telemetry is stubbed; the Prometheus-backed source arrives with the demo loop in Slice 3.
 - The audit log is a log stream, not yet a table; persistence arrives with Postgres in Slice 2.
