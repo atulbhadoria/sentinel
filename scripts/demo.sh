@@ -33,6 +33,16 @@ wait_status() {  # id, wanted (regex), timeout seconds
   echo "timed out in status $s" >&2; return 1
 }
 
+echo "0. Waiting for the stack (checkout service, Sentinel, read-only tools over MCP)..."
+ready=false
+for _ in $(seq 1 120); do
+  if curl -sf "$TARGET/ops/state" >/dev/null && curl -sf "$BASE/actuator/health/readOnlyTools" | grep -q '"status":"UP"'; then
+    ready=true; break
+  fi
+  sleep 2
+done
+[ "$ready" = true ] || { echo "the stack did not become ready"; exit 1; }
+
 started=$(date -u +%Y-%m-%dT%H:%M:%S)
 echo "1. Breaking checkout: deploying release v2.14.0 (unindexed email search)"
 curl -sf -X POST "$TARGET/fault/bad-release" >/dev/null
