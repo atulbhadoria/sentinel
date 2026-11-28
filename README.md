@@ -25,7 +25,7 @@ Build and run the tests. This needs no API key; the LLM is mocked:
 Run the app and diagnose the seeded alert (needs an OpenAI API key):
 
 ```bash
-OPENAI_API_KEY=sk-... ./mvnw spring-boot:run
+OPENAI_API_KEY=sk-... ./mvnw -pl sentinel-app -am spring-boot:run
 ```
 
 ```bash
