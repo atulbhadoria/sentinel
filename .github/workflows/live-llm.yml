@@ -72,8 +72,7 @@ jobs:
           } > .env
       - name: Start the stack
         run: docker compose up -d --build
-      - name: Smoke test
-        run: ./scripts/smoke-test.sh
+      # No smoke test here: its sample alert would open the same incident the demo is about to cause.
       - name: Demo loop
         run: ./scripts/demo.sh --auto-approve
       - name: Logs on failure

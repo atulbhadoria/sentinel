@@ -20,9 +20,8 @@ field() { python3 -c "import sys,json; d=json.load(sys.stdin); print(eval('d'+sy
 timeline() {
   api "/api/incidents/$1" | python3 -c '
 import sys, json
-d = json.load(sys.stdin)
-for e in d["timeline"]:
-    print(f"  {e[\"at\"][11:19]}  {e[\"step\"]:<22} {e[\"detail\"][:110]}")'
+for e in json.load(sys.stdin)["timeline"]:
+    print("  " + e["at"][11:19] + "  " + e["step"].ljust(22) + " " + e["detail"][:110])'
 }
 wait_status() {  # id, wanted (regex), timeout seconds
   local deadline=$((SECONDS + $3)) s
@@ -34,13 +33,19 @@ wait_status() {  # id, wanted (regex), timeout seconds
   echo "timed out in status $s" >&2; return 1
 }
 
+started=$(date -u +%Y-%m-%dT%H:%M:%S)
 echo "1. Breaking checkout: deploying release v2.14.0 (unindexed email search)"
 curl -sf -X POST "$TARGET/fault/bad-release" >/dev/null
 
 echo "2. Waiting for Prometheus to fire CheckoutHighLatency and Alertmanager to deliver it..."
 id=""
 for _ in $(seq 1 80); do
-  id=$(api "/api/incidents?limit=1" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d[0]["id"] if d and d[0]["alertName"]=="CheckoutHighLatency" and d[0]["status"] not in ("RESOLVED","IGNORED","REJECTED","ESCALATED","FAILED") else "")')
+  # Only an incident opened after the fault: earlier ones (smoke tests, past demos) do not count.
+  id=$(api "/api/incidents?limit=5" | python3 -c '
+import sys, json
+for d in json.load(sys.stdin):
+    if d["alertName"] == "CheckoutHighLatency" and d["createdAt"][:19] >= sys.argv[1]:
+        print(d["id"]); break' "$started")
   [ -n "$id" ] && break
   sleep 3
 done
@@ -59,7 +64,7 @@ echo "Plan:       $(echo "$incident" | field '["plan"]["summary"]')"
 echo "$incident" | python3 -c '
 import sys, json
 for i, s in enumerate(json.load(sys.stdin)["plan"]["steps"]):
-    print(f"  {i}. {s[\"action\"]} {s[\"parameters\"]}  ({s[\"risk\"]})")'
+    print("  " + str(i) + ". " + s["action"] + " " + json.dumps(s["parameters"]) + "  (" + s["risk"] + ")")'
 echo "Critic:     $(echo "$incident" | field '["critique"]["verdict"]') - $(echo "$incident" | field '["critique"]["summary"]')"
 
 plan_id=$(echo "$incident" | field '["plan"]["id"]')
