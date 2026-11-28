@@ -16,13 +16,14 @@ import org.springframework.ai.tool.ToolCallback;
 /**
  * Turns a hypothesis into a {@link Plan} of allowlisted actions. Every plan is checked against the
  * {@link ActionCatalog}; a plan that fails gets one repair attempt with the exact violations, then
- * is rejected. The planner can read runbooks but has no action tools.
+ * is rejected. The planner can read runbooks and deployment history but has no action tools.
  */
 public class RemediationPlannerAgent {
 
     public static final String NAME = "RemediationPlannerAgent";
-    static final String PROMPT = "planner-agent.v1.md";
-    static final String RUNBOOK_TOOL = "searchRunbooks";
+    static final String PROMPT = "planner-agent.v2.md";
+    /** Read-only lookups the planner needs: runbooks for what works, deployments for exact versions. */
+    static final java.util.Set<String> TOOLS = java.util.Set.of("searchRunbooks", "recentDeployments");
 
     private final AgentLoop loop;
     private final ReadOnlyToolSource toolSource;
@@ -64,7 +65,7 @@ public class RemediationPlannerAgent {
         user.append("\n\n").append(output.format());
 
         List<ToolCallback> tools = toolSource.tools().stream()
-                .filter(t -> RUNBOOK_TOOL.equals(t.getToolDefinition().name())).toList();
+                .filter(t -> TOOLS.contains(t.getToolDefinition().name())).toList();
         List<String> messages = new ArrayList<>(List.of(user.toString()));
         String service = context.incident().canonical().service();
 

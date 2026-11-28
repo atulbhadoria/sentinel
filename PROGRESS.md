@@ -58,6 +58,14 @@ Built:
 - Pricing keys with dots need bracket notation in YAML; dated model ids match the longest price prefix.
 - Planner and critic received tool-call timings, which broke replay; they now get conclusion and evidence only.
 
+### Live demo-loop findings
+- First full run with the real model: triage, diagnosis (pool exhaustion from sequential scans), plan
+  (rollback + ticket) and critique were all right, but the planner invented the rollback target
+  (`v2.13.9`; the real previous version is `v2.13.2`). The target refused it, the executor stopped at
+  that first failed step and nothing changed. Cause: the planner had no deployment data once raw tool
+  records were removed from its input. It now has the read-only `recentDeployments` tool, and its
+  prompt (v2) requires exact versions from it.
+
 ### Needs the LLM key
 - The full demo loop with the real model: `demo-loop` job in the live-llm workflow (`run-live`).
 - The eval and its results table: eval workflow (`run-evals`). Its recordings can be committed to

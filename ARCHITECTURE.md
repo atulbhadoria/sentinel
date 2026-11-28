@@ -65,7 +65,7 @@ Five deployables, one Maven reactor:
    |---|---|---|---|
    | Triage | cheap | none | severity, routing (investigate / ignore / escalate) |
    | Diagnosis | strong | the four read-only tools | `Hypothesis`: root cause, confidence, evidence |
-   | Planner | strong | `searchRunbooks` only | `Plan` of allowlisted actions, or an escalation |
+   | Planner | strong | `searchRunbooks`, `recentDeployments` | `Plan` of allowlisted actions, or an escalation |
    | Critic | strong | none | APPROVE / REVISE / REJECT, concerns, required changes |
 
 4. **Approval.** A human with the APPROVER role approves or rejects one specific plan id. Approval turns

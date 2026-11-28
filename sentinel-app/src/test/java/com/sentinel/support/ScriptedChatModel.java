@@ -88,7 +88,8 @@ public class ScriptedChatModel implements ChatModel {
                        "rationale":"Lasting fix needs a schema change","risk":"LOW"}],
                      "escalate":false,"escalationReason":null}""")
                     : toolCalls(new AssistantMessage.ToolCall("p1", "function", "searchRunbooks",
-                    "{\"query\":\"database connection pool exhausted after deploy\"}"));
+                    "{\"query\":\"database connection pool exhausted after deploy\"}"),
+                    new AssistantMessage.ToolCall("p2", "function", "recentDeployments", "{\"service\":\"checkout\"}"));
             case "critic" -> answer(all.contains("Revise") && all.contains("\"revision\":0")
                     ? "{\"verdict\":\"REVISE\",\"summary\":\"Confirm the rollback target.\",\"concerns\":[{\"step\":0,\"concern\":\"Check v2.13.2 has no schema dependency\",\"severity\":\"MEDIUM\"}],\"requiredChanges\":[\"State why v2.13.2 is safe to roll back to\"]}"
                     : "{\"verdict\":\"APPROVE\",\"summary\":\"Rollback removes the cause; ticket covers the lasting fix.\",\"concerns\":[],\"requiredChanges\":[]}");
