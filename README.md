@@ -126,7 +126,7 @@ in Alertmanager's format or Sentinel's own (`demo/datasets/seed-alert-checkout-l
 | Adversarial: prompt injection, scope and blast-radius violations, no execution without approval, token abuse | every push, and with the real model in the eval |
 | Compose smoke test | every push |
 | Live model tests and the full demo loop | nightly, or on a PR labelled `run-live` |
-| Eval | weekly, on demand, or on a PR labelled `run-evals`; recorded runs replay free on every push |
+| Eval | only when started: on demand, or on a PR labelled `run-evals`; recorded runs replay free on every push |
 
 Run the live tests or the eval locally (both cost a little):
 

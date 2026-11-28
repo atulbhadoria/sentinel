@@ -2,11 +2,10 @@ name: Eval
 
 # The full eval against the real model: every golden case, several runs, LLM-judged root causes,
 # judge checked against human labels, regression gates. About $0.30 per run with gpt-4.1-mini, so
-# it runs weekly, on demand, or on a PR labelled "run-evals". Its recordings can be committed to
+# it never runs on a schedule: only on demand (Actions > Eval > Run workflow) or on a PR labelled
+# "run-evals", when someone is working on the agents. Its recordings can be committed to
 # demo/datasets/golden/recordings so every build replays the eval for free (EvalRunTest.replayEval).
 on:
-  schedule:
-    - cron: '23 4 * * 1'
   workflow_dispatch:
     inputs:
       repeats:

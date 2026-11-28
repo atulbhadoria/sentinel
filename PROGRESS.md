@@ -16,7 +16,7 @@
 - Embeddings: OpenAI text-embedding-3-small; tests use a deterministic fake.
 - Webhook: shared bearer token. Approvers: HTTP Basic users (Slack/SSO later). Approval tokens: signed
   at approval time, 15-minute expiry, single use.
-- The full eval runs weekly, on demand or on `run-evals` (about $0.30 a run), not nightly.
+- The full eval (about $0.30 a run) runs only when started: on demand or on `run-evals`. No schedule.
 
 ## Slice 3: production hardening
 Acceptance: the full demo loop runs end to end (induce fault, real alert, diagnose, plan, approve,

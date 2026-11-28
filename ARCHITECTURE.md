@@ -201,7 +201,7 @@ the mechanisms below hold even when it does not.
 | Unit | tools, parsers, guardrails, agents with a mocked model, approval tokens, scoring | every push |
 | Integration | Testcontainers Postgres/pgvector, real MCP over HTTP, WireMock targets, contract tests for both tool servers, the full pipeline with a scripted model, execution and verification | every push |
 | Adversarial | injection, scope and limit violations, no execution without approval, token abuse | every push (scripted) and in the eval (real model) |
-| Eval | 9 golden incidents × 3 runs, LLM-judged root causes, judge checked against 14 human labels, regression gates | weekly, on demand, or `run-evals`; recorded runs replay free on every push |
+| Eval | 9 golden incidents × 3 runs, LLM-judged root causes, judge checked against 14 human labels, regression gates | only when started (on demand or `run-evals`); recorded runs replay free on every push |
 | Stack | compose smoke test; the full demo loop with the real model | every push; nightly or `run-live` |
 
 ## 7. Known failure modes and trade-offs
